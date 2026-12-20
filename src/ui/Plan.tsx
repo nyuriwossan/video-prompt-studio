@@ -1,0 +1,120 @@
+import { useStore, update } from '../store';
+import { resolveAspect } from '../model/timeline';
+import { AutoSelect, TextField, Fold } from './common';
+import { ModeASteps } from './App';
+import type { Aspect, SnsId } from '../model/types';
+
+export const PURPOSES = [
+  { v: 'character_pv', label: 'キャラクター紹介' },
+  { v: 'story_pv', label: '物語紹介' },
+  { v: 'world', label: '世界観紹介' },
+  { v: 'mv', label: 'ミュージックビデオ' },
+  { v: 'game_op', label: 'ゲーム風オープニング' },
+  { v: 'trailer', label: '映画風予告編' },
+  { v: 'daily', label: '日常・癒やし' },
+  { v: 'slideshow', label: 'イラストのスライドショー' },
+];
+const SNS: { v: SnsId; label: string }[] = [
+  { v: 'vertical_short', label: '縦型ショート（Reels・Shorts・TikTok）' },
+  { v: 'feed', label: 'フィード投稿（4:5）' },
+  { v: 'horizontal', label: '横型（YouTube・X など）' },
+];
+const ASPECTS: { v: Aspect; label: string }[] = [
+  { v: '9:16', label: '9:16（縦）' },
+  { v: '16:9', label: '16:9（横）' },
+  { v: '4:5', label: '4:5（縦長フィード）' },
+  { v: '1:1', label: '1:1（正方形）' },
+];
+
+export function PlanScreen() {
+  const p = useStore((s) => s.project)!;
+  const kb = useStore((s) => s.kb)!;
+  const expert = useStore((s) => s.settings.uiMode === 'expert');
+  const aspect = resolveAspect(p);
+  const moods = p.plan.moods.m === 'set' ? (p.plan.moods.v ?? []).join('、') : '';
+  return (
+    <div>
+      <ModeASteps />
+      <h1>企画</h1>
+      {p.mode === 'image' && <p className="sub">手持ち画像のモードでは、企画は省略できます。比率は画像から自動で決まります。</p>}
+      <div className="card stack">
+        <TextField label="プロジェクト名" value={p.name} onChange={(v) => update((d) => void (d.name = v.slice(0, 200)), { coalesce: 'name' })} />
+        <AutoSelect
+          label="用途"
+          field={p.plan.purpose as any}
+          options={PURPOSES}
+          autoLabel="指定なし"
+          onChange={(f) => update((d) => void (d.plan.purpose = f as any))}
+        />
+        <AutoSelect
+          label="投稿先"
+          field={p.plan.sns as any}
+          options={SNS}
+          autoLabel="縦型ショート"
+          onChange={(f) => update((d) => void (d.plan.sns = f as any))}
+        />
+        <AutoSelect
+          label="比率"
+          field={p.plan.aspect as any}
+          options={ASPECTS}
+          autoLabel={aspect}
+          onChange={(f) => update((d) => void (d.plan.aspect = f as any))}
+          hint={p.mode === 'image' ? 'お任せの場合は開始フレームの画像に最も近い比率になります。' : 'お任せの場合は投稿先から決まります。'}
+        />
+        {p.mode !== 'image' && (
+          <label className="field">
+            <span className="lbl">構成プリセット</span>
+            <select disabled>
+              {kb.presets.map((x) => (
+                <option key={x.id}>{x.nameJa}</option>
+              ))}
+            </select>
+            <small>プリセットからのカット作成は Phase 2 で使えるようになります。</small>
+          </label>
+        )}
+      </div>
+      <div className="card stack">
+        <h2>画風と雰囲気</h2>
+        <TextField
+          label="画風の文言（英語推奨）"
+          value={p.plan.styleNote.m === 'set' ? p.plan.styleNote.v ?? '' : ''}
+          placeholder="例：consistent anime style, clean line art, soft cel shading"
+          onChange={(v) => update((d) => void (d.plan.styleNote = v.trim() ? { m: 'set', v } : { m: 'unset' }), { coalesce: 'style' })}
+          hint="プロンプトにそのまま入ります。日本語で書くと、英語のプロンプトには翻訳されずに入ります。"
+        />
+        <label className="row">
+          <input type="checkbox" checked={p.plan.styleLocked} onChange={(e) => update((d) => void (d.plan.styleLocked = e.target.checked))} />
+          <span>画風の文言を固定する（文字数の調整で削らない）</span>
+        </label>
+        <TextField
+          label="雰囲気（読点区切り）"
+          value={moods}
+          placeholder="例：nostalgic、warm"
+          onChange={(v) =>
+            update(
+              (d) =>
+                void (d.plan.moods = v.trim()
+                  ? { m: 'set', v: v.split(/[、,]/).map((x) => x.trim()).filter(Boolean).slice(0, 20) }
+                  : { m: 'unset' }),
+              { coalesce: 'moods' },
+            )
+          }
+          hint="雰囲気は優先度が最も低く、文字数の上限に近いと最初に省略されます。"
+        />
+        <TextField
+          label="伝えたい魅力（1つに絞る）"
+          value={p.plan.appeal.m === 'set' ? p.plan.appeal.v ?? '' : ''}
+          onChange={(v) => update((d) => void (d.plan.appeal = v.trim() ? { m: 'set', v } : { m: 'unset' }), { coalesce: 'appeal' })}
+        />
+      </div>
+      {expert && (
+        <Fold title="作品情報（詳細）">
+          <div className="stack">
+            <TextField label="作品タイトル" value={p.plan.title ?? ''} onChange={(v) => update((d) => void (d.plan.title = v), { coalesce: 'title' })} />
+            <TextField label="クレジット・公開情報" multiline value={p.plan.credits ?? ''} onChange={(v) => update((d) => void (d.plan.credits = v), { coalesce: 'credits' })} />
+          </div>
+        </Fold>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,53 @@
+# GitHub Pages への配置（gh-pages ブランチ）。
+#   main    → 本番：ルートに配置。staging/ はそのまま残す
+#   develop → 検証版：staging/ だけを置き換える。本番のファイルには触れない
+# 2つの配置が同時に走って互いを上書きしないよう、同じ concurrency グループで順番に実行する。
+name: deploy
+on:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: build
+        run: |
+          if [ "${GITHUB_REF_NAME}" = "main" ]; then npm run build; echo "OUT=dist" >> "$GITHUB_ENV"; else npm run build:staging; echo "OUT=dist-staging" >> "$GITHUB_ENV"; fi
+      - name: deploy to gh-pages
+        run: |
+          set -e
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          REPO="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$REPO" gh-pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch gh-pages "$REPO" site
+          else
+            mkdir site && cd site && git init -b gh-pages && git remote add origin "$REPO" && cd ..
+          fi
+          if [ "${GITHUB_REF_NAME}" = "main" ]; then
+            # 本番：staging/ と .nojekyll 以外を入れ替える
+            find site -mindepth 1 -maxdepth 1 ! -name .git ! -name staging ! -name .nojekyll -exec rm -rf {} +
+            cp -R "$OUT"/. site/
+          else
+            rm -rf site/staging && mkdir -p site/staging
+            cp -R "$OUT"/. site/staging/
+          fi
+          touch site/.nojekyll
+          cd site
+          git add -A
+          if git diff --cached --quiet; then echo "変更なし"; exit 0; fi
+          git commit -m "deploy ${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
+          git push origin gh-pages

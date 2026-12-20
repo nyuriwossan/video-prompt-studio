@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>other workshop</title>
+<script>
+// 既存工房（story-showcase-studio・music-prompt-studio 相当）のデータの代わり
+window.seed = async () => {
+  localStorage.setItem('music-prompt-studio:project', '{"keep":true}');
+  localStorage.setItem('settings', 'other-workshop-settings');
+  await new Promise((ok, ng) => {
+    const r = indexedDB.open('story-showcase-studio', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('projects');
+    r.onsuccess = () => { const tx = r.result.transaction('projects', 'readwrite'); tx.objectStore('projects').put({ keep: true }, 'p1'); tx.oncomplete = () => { r.result.close(); ok(); }; };
+    r.onerror = ng;
+  });
+  const c = await caches.open('story-showcase-v1');
+  await c.put('/other-workshop/marker', new Response('keep'));
+};
+window.check = async () => {
+  const ls = [localStorage.getItem('music-prompt-studio:project'), localStorage.getItem('settings')];
+  const idb = await new Promise((ok) => {
+    const r = indexedDB.open('story-showcase-studio', 1);
+    r.onsuccess = () => { const g = r.result.transaction('projects').objectStore('projects').get('p1'); g.onsuccess = () => { r.result.close(); ok(g.result); }; };
+    r.onerror = () => ok(null);
+  });
+  const cache = await (await caches.open('story-showcase-v1')).match('/other-workshop/marker');
+  return { ls, idb, cache: cache ? await cache.text() : null, cacheNames: await caches.keys(), dbs: (await indexedDB.databases()).map((d) => d.name) };
+};
+</script>
+<p>other workshop</p>

@@ -1,0 +1,284 @@
+{
+ "version": "0.2.1",
+ "note": "原本（data/source）を変更せずに足す情報。{S}{s}{P}{p}{o}は英文の主語・所有格・目的語、{名}は日本語の人物名。status: observed は実験で1回以上それらしく動いたもの（効果は断定しない）。",
+ "items": {
+  "blink_breathing": {
+   "group": "motion_minor",
+   "en": "{S} blinks slowly and breathes gently, shoulders rising and falling slightly.",
+   "status": "observed",
+   "evidence": "EXP-01（Muse・1回）：瞬きと呼吸のみで安定。動きは小さい"
+  },
+  "gaze_shift": {
+   "group": "motion_minor",
+   "en": "{P} gaze shifts from the window to the camera, head almost still.",
+   "status": "observed",
+   "evidence": "EXP-02（Muse・1回）：区間指定どおりの視線移動に概ね追従"
+  },
+  "expression_change": {
+   "group": "motion_minor",
+   "en": "{P} neutral expression softens into a gentle smile over the clip.",
+   "needs": [
+    "end_frame"
+   ]
+  },
+  "smile_laugh": {
+   "group": "motion_minor",
+   "en": "{S} smiles warmly, eyes narrowing slightly, a soft laugh.",
+   "needs": [
+    "face"
+   ],
+   "status": "observed",
+   "evidence": "EXP-02（Muse・1回）：微笑みとうなずきに概ね追従"
+  },
+  "tearful": {
+   "group": "motion_minor",
+   "en": "{P} eyes glisten with tears, lips trembling slightly, as {s} holds back crying.",
+   "needs": [
+    "face",
+    "end_frame"
+   ]
+  },
+  "head_turn": {
+   "group": "motion_minor",
+   "en": "{S} tilts {p} head slightly and nods once, curious."
+  },
+  "finger_gesture": {
+   "group": "motion_minor",
+   "en": "{S} tucks a strand of hair behind {p} ear with one hand."
+  },
+  "hair_sway": {
+   "group": "motion_minor",
+   "en": "{P} long hair sways gently in the breeze, individual strands moving.",
+   "status": "observed",
+   "evidence": "EXP-03（Muse・1回）：髪と裾の揺れが出た"
+  },
+  "cloth_sway": {
+   "group": "motion_minor",
+   "en": "{P} skirt and ribbons flutter softly as {s} turns."
+  },
+  "turn_around": {
+   "group": "motion_major",
+   "en": "{S} slowly turns around over {p} shoulder to face the camera, hair swaying.",
+   "needs": [
+    "side",
+    "back",
+    "end_frame"
+   ],
+   "status": "observed",
+   "evidence": "EXP-03（Muse・1回・三面図参照）：衣装・髪型が破綻せず振り返った"
+  },
+  "walking": {
+   "group": "motion_major",
+   "en": "{S} walks slowly toward the camera, natural stride, arms swinging gently.",
+   "needs": [
+    "full_body"
+   ],
+   "status": "observed",
+   "evidence": "EXP-04（Muse・1回）：同一性は保たれたが、歩行の推進力は弱くその場で揺れる印象"
+  },
+  "running": {
+   "group": "motion_major",
+   "en": "{S} runs across the field, hair and coat trailing behind {o}.",
+   "needs": [
+    "full_body"
+   ]
+  },
+  "hand_reach": {
+   "group": "motion_major",
+   "en": "{S} reaches {p} hand slowly toward the camera, fingers relaxed."
+  },
+  "action_sword": {
+   "group": "motion_major",
+   "en": "{S} swings {p} sword in one clean arc, coat flaring, then holds the pose.",
+   "needs": [
+    "full_body",
+    "end_frame"
+   ]
+  },
+  "dance": {
+   "group": "motion_major",
+   "en": "{S} does a simple two-step dance move, swaying side to side, smiling.",
+   "needs": [
+    "full_body"
+   ]
+  },
+  "jump": {
+   "group": "motion_major",
+   "en": "{S} jumps up joyfully, arms raised, landing softly.",
+   "needs": [
+    "full_body",
+    "end_frame"
+   ]
+  },
+  "two_people_interaction": {
+   "group": "motion_major",
+   "needs": [
+    "group"
+   ]
+  },
+  "group_scene": {
+   "group": "motion_major",
+   "needs": [
+    "group"
+   ]
+  },
+  "duration_seconds": {
+   "group": "timing",
+   "en": "A 5-second clip: {s} looks up and smiles by the end.",
+   "requires": "time_segments",
+   "status": "observed",
+   "evidence": "EXP-02（Muse・1回）：0-2秒／2-4秒／4-5秒の区間指定に概ね追従。厳密な一致はしない"
+  },
+  "action_sequence": {
+   "group": "timing",
+   "en": "First {s} closes the book, then {s} stands up and looks out the window."
+  },
+  "multi_cut": {
+   "group": "timing",
+   "en": "Cut 1: close-up of {p} eyes opening. Cut 2: wide shot of the room at dawn.",
+   "requires": "multi_cut",
+   "status": "observed",
+   "evidence": "EXP-05・06（Muse・各1回）：2カット／3カット相当を1回の生成で作れた"
+  },
+  "start_end_state": {
+   "group": "timing",
+   "en": "Starts with {p} back to the camera; ends facing the camera with a smile.",
+   "needs": [
+    "end_frame"
+   ],
+   "status": "observed",
+   "evidence": "EXP-05（Muse・1回）：開始・終了が参照画像にほぼ一致した"
+  },
+  "music_sync": {
+   "group": "timing",
+   "en": "{P} steps land on the beat; a gentle bounce with the rhythm."
+  },
+  "loop": {
+   "group": "timing",
+   "conflicts": [
+    "start_end_state",
+    "action_sequence"
+   ]
+  },
+  "hold_pose": {
+   "group": "timing",
+   "en": "{S} holds the pose still, only {p} hair and ribbons moving slightly.",
+   "conflicts": [
+    "walking",
+    "running",
+    "jump",
+    "dance",
+    "action_sword"
+   ]
+  },
+  "zoom_in": {
+   "en": "Slow zoom in from a medium shot to a close-up of {p} face.",
+   "needs": [
+    "face"
+   ]
+  },
+  "zoom_out": {
+   "en": "Slow zoom out revealing the whole room around {o}."
+  },
+  "tilt": {
+   "en": "Slow tilt up from {p} feet to {p} face.",
+   "needs": [
+    "full_body"
+   ]
+  },
+  "dolly_in": {
+   "en": "Slow dolly in toward {o}, background parallax shifting gently.",
+   "ja": "{名}へゆっくりドリーイン。背景が穏やかに視差でずれる。",
+   "status": "observed",
+   "evidence": "EXP-03（Muse・1回）：ゆっくりしたドリーインに追従"
+  },
+  "dolly_out": {
+   "en": "Dolly out slowly as {s} stands alone in the hall.",
+   "ja": "ホールに一人立つ{名}からゆっくりドリーアウト。"
+  },
+  "tracking": {
+   "en": "Tracking shot following {o} as {s} walks down the corridor.",
+   "ja": "廊下を歩く{名}を追うトラッキングショット。",
+   "status": "observed",
+   "evidence": "EXP-04（Muse・1回）：トラッキングは控えめだった"
+  },
+  "orbit": {
+   "en": "Slow orbit around {o}, revealing {p} profile and then {p} back.",
+   "ja": "{名}の周りをゆっくりオービットし、横顔から背面へ。",
+   "needs": [
+    "side",
+    "back"
+   ]
+  },
+  "focus_pull": {
+   "en": "Rack focus from the flowers in the foreground to {p} face behind them.",
+   "ja": "前景の花から、奥の{名}の顔へフォーカス移動。"
+  },
+  "low_angle": {
+   "en": "Low-angle shot looking up at {o} against the sky.",
+   "ja": "空を背に{名}を見上げるローアングル。"
+  },
+  "crash_zoom": {
+   "en": "Quick crash zoom into {p} surprised face.",
+   "needs": [
+    "face"
+   ]
+  },
+  "slow_motion": {
+   "en": "Slow motion: petals drift past {p} face, hair floating gently.",
+   "conflicts": [
+    "time_passage"
+   ]
+  },
+  "lighting_change": {
+   "en": "Warm sunlight gradually brightens {p} face as clouds pass."
+  },
+  "petals": {
+   "en": "Cherry blossom petals fluttering through the air around {o}.",
+   "ja": "桜の花びらが{名}の周りを舞う。"
+  },
+  "depth_of_field": {
+   "en": "Shallow depth of field, background softly blurred, focus on {p} eyes."
+  },
+  "motion_blur": {
+   "en": "Motion blur on {p} swinging sword, {p} face remains sharp."
+  },
+  "wind": {
+   "en": "A fresh breeze lifts {p} hair and the curtains behind {o}."
+  },
+  "lens_flare": {
+   "en": "Backlit by the setting sun, gentle lens flare, rim light on {p} hair."
+  },
+  "sparkle": {
+   "en": "Sunlight sparkles on the water surface behind {o}."
+  },
+  "vignette": {
+   "en": "Soft vignette darkening the corners, focus drawn to {p} face."
+  },
+  "locked": {
+   "conflicts": [
+    "zoom_in",
+    "zoom_out",
+    "pan",
+    "tilt",
+    "dolly_in",
+    "dolly_out",
+    "tracking",
+    "orbit",
+    "crane",
+    "handheld",
+    "aerial",
+    "crash_zoom"
+   ],
+   "status": "observed",
+   "evidence": "EXP-01・02（Muse・各1回）：固定カメラに追従"
+  },
+  "scene_transition": {
+   "requires": "in_clip_transition"
+  },
+  "style_consistency": {
+   "status": "observed",
+   "evidence": "EXP-01〜06（Muse・各1回）：画風維持の明記で画風が保たれた"
+  }
+ }
+}

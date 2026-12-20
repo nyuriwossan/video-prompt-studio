@@ -1,0 +1,246 @@
+// サービス別の出力（Phase 1：単一カット。汎用英語／汎用日本語／PIXAI／Muse単カット指示書）。
+// 時刻・尺はすべて computeTimeline() の結果を使う。数値をここで計算し直さない。
+import type { KB, Service } from '../data/kb';
+import type { Project } from '../model/types';
+import { computeTimeline, resolveAspect, durationSpecFor, type TimelineCut, type Issue } from '../model/timeline';
+import { isSet, valueOr } from '../model/defaults';
+import { buildElements, fitElements, afterChecks, cutContext, type El } from './elements';
+import { materialPath } from '../storage/archive';
+import { APP_VERSION } from '../env';
+
+export interface OutSection {
+  id: string;
+  label: string;
+  text: string;
+  /** コピー用の本文か（説明文は false） */
+  copy: boolean;
+}
+export interface CutOutput {
+  serviceId: string;
+  serviceJa: string;
+  sections: OutSection[];
+  log: string[];
+  notices: string[];
+  issues: Issue[];
+  overLimit: boolean;
+  length: number;
+  limit: number | null;
+}
+
+const GEN_AUDIO_JA = { remove: '生成された音声は除去する（無音にする）', use: '生成された音声をそのまま使う', replace: '生成された音声は除去し、指定の音源に差し替える' } as const;
+const METHOD_JA = { video: '動画生成', still: '静止画演出', title: 'タイトルカード' } as const;
+
+function header(p: Project): string {
+  return `プロジェクト：${p.name}（ID ${p.id}／版 ${p.revision}）　生成日時：${new Date().toLocaleString('ja-JP')}　動画プロンプト工房 ${APP_VERSION}`;
+}
+
+function frameName(p: Project, assetId?: string): string | null {
+  const a = p.assetRefs.find((x) => x.id === assetId);
+  return a ? materialPath(a).replace('materials/', '') : null;
+}
+
+function limitOf(svc: Service | undefined): number | null {
+  const l = svc?.promptLimit?.value;
+  return l && l.unit === 'chars' ? l.value : null;
+}
+
+function joinEn(els: El[]) {
+  return els.map((e) => e.en).join(' ');
+}
+
+function commonNotices(svc: Service | undefined): string[] {
+  const n = [...(svc?.noticesJa ?? [])];
+  if (svc && svc.kind !== 'format' && svc.researchDate) n.push(`このサービスの情報の確認日：${svc.researchDate}`);
+  return n;
+}
+
+function settingsMemo(p: Project, rc: TimelineCut, kb: KB): string[] {
+  const aspect = resolveAspect(p);
+  const lines = [`比率：${aspect}`, `制作方式：${METHOD_JA[rc.method]}`, `完成映像上の尺：${rc.D}秒`];
+  if (rc.method === 'video' && rc.G !== null) {
+    const { modelJa } = durationSpecFor(p, kb);
+    lines.push(`生成尺：${rc.G}秒${modelJa ? `（${modelJa}）` : ''}`);
+    if (rc.G - rc.D > 1e-9) lines.push(`採用区間：生成クリップの${rc.useIn}〜${rc.useOut}秒を使う（編集で切る）`);
+  }
+  lines.push(`音声：${GEN_AUDIO_JA[rc.genAudio]}`);
+  const c = p.cuts[rc.index];
+  const sf = frameName(p, c.startFrame?.assetId);
+  const ef = frameName(p, c.endFrame?.assetId);
+  if (sf) lines.push(`開始フレーム：${sf}`);
+  if (ef) lines.push(`終了フレーム：${ef}`);
+  return lines;
+}
+
+function fitFor(els: El[], limit: number | null, prefix = '') {
+  return fitElements(els, limit, (xs) => (prefix + joinEn(xs)).length);
+}
+
+function logOf(fit: ReturnType<typeof fitElements>, els: El[], svc?: Service): string[] {
+  const log: string[] = [];
+  for (const d of fit.dropped) log.push(`文字数の上限に収めるため「${d.en.slice(0, 40)}…」（${d.pri}）を省略しました`);
+  if (fit.overLimit) log.push('固定要素と主な動きだけで上限を超えています。自動では何も削っていません');
+  if (els.some((e) => e.untranslated)) log.push('日本語の入力は翻訳せずにそのまま入れています');
+  if (svc && svc.negativeField?.value !== true) log.push('ネガティブ欄は確認できていないため、避けたいことは肯定文に言い換えて本文に入れました');
+  return log;
+}
+
+export function outputCut(p: Project, kb: KB, index: number): CutOutput {
+  const tl = computeTimeline(p, kb);
+  const rc = tl.cuts[index];
+  const svc = kb.serviceById.get(p.output.target);
+  const target = svc?.format ?? 'generic_en';
+  const els = buildElements(p, kb, index);
+  const issues = tl.issues.filter((i) => !i.cutId || i.cutId === rc.id);
+  const checks = afterChecks(p.cuts[index]);
+  const base = { serviceId: p.output.target, serviceJa: svc?.nameJa ?? p.output.target, issues };
+  if (target === 'muse_brief') return museBrief(p, kb, rc, els, checks, base);
+  if (target === 'generic_ja') {
+    const text = els.map((e) => e.ja).join('');
+    return {
+      ...base,
+      sections: [
+        { id: 'prompt', label: '指示文（日本語）', text, copy: true },
+        { id: 'settings', label: '設定メモ', text: settingsMemo(p, rc, kb).join('\n'), copy: true },
+        ...(checks.length ? [{ id: 'checks', label: '生成後の確認項目', text: checks.map((c) => '・' + c).join('\n'), copy: true }] : []),
+      ],
+      log: [],
+      notices: commonNotices(svc),
+      overLimit: false,
+      length: text.length,
+      limit: null,
+    };
+  }
+  if (target === 'pixai') return pixai(p, kb, rc, els, checks, base, svc);
+  // 汎用英語（他のサービスもこの書式＋制約の注意）
+  const limit = limitOf(svc);
+  const fit = fitFor(els, limit);
+  const text = joinEn(fit.kept);
+  return {
+    ...base,
+    sections: [
+      { id: 'prompt', label: '英語プロンプト', text, copy: true },
+      { id: 'ja', label: '日本語の意味', text: fit.kept.map((e) => e.ja).join(''), copy: false },
+      { id: 'settings', label: '設定メモ', text: settingsMemo(p, rc, kb).join('\n'), copy: true },
+      ...(checks.length ? [{ id: 'checks', label: '生成後の確認項目（本文には入れていない）', text: checks.map((c) => '・' + c).join('\n'), copy: true }] : []),
+    ],
+    log: logOf(fit, els, svc?.kind === 'format' ? undefined : svc),
+    notices: commonNotices(svc),
+    overLimit: fit.overLimit,
+    length: text.length,
+    limit,
+  };
+}
+
+function pixai(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: string[], base: any, svc?: Service): CutOutput {
+  const c = p.cuts[rc.index];
+  const ctx = cutContext(p, kb, rc.index);
+  const refLines: string[] = [];
+  const hasStart = !!c.startFrame?.assetId;
+  const hasEnd = !!c.endFrame?.assetId;
+  const extra = c.refs.filter((r) => r.assetId !== c.startFrame?.assetId);
+  const roleEn: Record<string, string> = { identity: 'character reference', outfit: 'outfit reference', background: 'background reference', style: 'art style reference', expression: 'expression reference' };
+  if (extra.length) {
+    // マルチリファレンス：@image1 から順に役割を明記
+    let n = 1;
+    if (hasStart) refLines.push(`@image${n++} is the starting composition.`);
+    for (const r of extra) {
+      const who = r.characterId ? p.characters.find((x) => x.id === r.characterId)?.nameEn : undefined;
+      refLines.push(`@image${n++} is the ${roleEn[r.role] ?? 'reference'}${who ? ` for ${who}` : ''}.`);
+    }
+  }
+  const prefix = refLines.length ? refLines.join(' ') + ' ' : '';
+  // 区間指定（[0s-2s]: …）は対応が公式に確認できているので使う
+  const beats = (c.beats ?? []).filter((b) => b.textEn?.trim());
+  const beatText = beats.map((b) => `[${b.from}s-${b.to}s]: ${b.textEn!.trim()}`).join(' ');
+  const limit = limitOf(svc);
+  const fit = fitFor(els, limit === null ? null : limit - beatText.length - 1, prefix);
+  const text = (prefix + joinEn(fit.kept) + (beatText ? ' ' + beatText : '')).trim();
+  const model = (svc?.models ?? []).find((m) => m.id === (p.output.pixaiModel || svc?.defaultModel));
+  const settings = settingsMemo(p, rc, kb);
+  settings.unshift(`モード：${extra.length ? 'マルチリファレンス（参照画像を @image で指定）' : hasEnd ? '開始・終了フレーム（First & Last Frames）' : '開始フレーム'}`);
+  if (model) settings.unshift(`モデル：${model.nameJa}（初回は低コストのモデル・Basic・短い尺で試すのが公式ガイドの推奨）`);
+  const audio = rc.genAudio === 'use' ? '音声：利用者の指定に従う（SEのみ／セリフ）' : '音声：無音（Add Audio で「無音」を選ぶ）';
+  const costs = (svc?.costs ?? []).map((x) => `・${x.value?.model} ${x.value?.sec}秒 ${x.value?.mode}：${x.value?.credits?.toLocaleString()}クレジット（確認日 ${x.checkedAt}）`);
+  const sections: OutSection[] = [
+    { id: 'prompt', label: '英語プロンプト（Prompt欄）', text, copy: true },
+    { id: 'ja', label: '日本語の意味', text: fit.kept.map((e) => e.ja).join(''), copy: false },
+    { id: 'settings', label: '設定メモ', text: [...settings, audio].join('\n'), copy: true },
+    {
+      id: 'precheck',
+      label: '送信前チェック',
+      text: [
+        '・生成ボタンに表示されるクレジット数を確認した（送信時に消費・取り消し不可）',
+        `・開始フレームの画像を選んだ${hasStart ? '' : '（まだ登録されていません）'}`,
+        '・顔と手がはっきりした画像で、比率が出力と合っている',
+        `・動きは${ctx.motions.length || 0}つ（5秒なら1つ、多くて2つが公式ガイドの目安）`,
+      ].join('\n'),
+      copy: false,
+    },
+    ...(costs.length ? [{ id: 'cost', label: 'クレジットの目安（公式で確認できた値のみ）', text: costs.join('\n'), copy: false }] : []),
+    ...(checks.length ? [{ id: 'checks', label: '生成後の確認項目（本文には入れていない）', text: checks.map((x) => '・' + x).join('\n'), copy: true }] : []),
+  ];
+  return { ...base, sections, log: logOf(fit, els, svc), notices: commonNotices(svc), overLimit: fit.overLimit, length: text.length, limit };
+}
+
+function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: string[], base: any): CutOutput {
+  const c = p.cuts[rc.index];
+  const svc = kb.serviceById.get('muse');
+  const chara = p.characters.find((x) => x.id === c.subjects[0]);
+  const aspect = resolveAspect(p);
+  const files: string[] = [];
+  const sf = frameName(p, c.startFrame?.assetId);
+  const ef = frameName(p, c.endFrame?.assetId);
+  if (sf) files.push(`・${sf}：開始フレーム（start_frame）。このカットの1コマ目の構図・画風・光`);
+  if (ef) files.push(`・${ef}：終了フレーム（end_frame）。このカットの最後の状態`);
+  for (const r of c.refs) {
+    const n = frameName(p, r.assetId);
+    if (n && n !== sf) files.push(`・${n}：参照（${r.role}）${r.characterId ? `／対象：${p.characters.find((x) => x.id === r.characterId)?.name ?? ''}` : ''}`);
+  }
+  const allowed = valueOr(chara?.allowedChanges, kb.defaults.allowedChanges);
+  const regen = valueOr(chara?.regenConditions, kb.defaults.regenConditions);
+  const jaText = els.map((e) => e.ja).join('');
+  const enRef = p.output.museEnglishReference ? els.map((e) => e.en).join(' ') : '';
+  const lines: string[] = [];
+  lines.push(`# 動画制作の依頼（1カット）`, '', header(p), '');
+  lines.push('## 制作サマリー');
+  lines.push(`- 目的：${isSet(p.plan.appeal) ? p.plan.appeal.v : 'キャラクターの魅力が伝わる短い動画'}`);
+  lines.push(`- 比率：${aspect}${aspect === '4:5' || aspect === '1:1' ? '（Museでの生成は未検証。生成後に編集で整形してください）' : ''}`);
+  lines.push(`- 制作方式：${METHOD_JA[rc.method]}`);
+  if (rc.method === 'video' && rc.G !== null) {
+    lines.push(`- 生成尺：${rc.G}秒　完成尺：${rc.D}秒`);
+    if (rc.G - rc.D > 1e-9) lines.push(`- 採用区間：生成クリップの${rc.useIn}〜${rc.useOut}秒を使ってください`);
+  } else lines.push(`- 完成尺：${rc.D}秒`);
+  lines.push(`- 納品形式：MP4（H.264＋AAC）、${kb.defaults.export.size[aspect]?.join('×') ?? ''}、${kb.defaults.export.fps}fps`);
+  lines.push('', '## 添付素材と役割', files.length ? files.join('\n') : '・（添付なし）');
+  lines.push('', '## 生成の指示', jaText);
+  if (c.beats?.length) lines.push('', '### 時間の区切り', ...c.beats.map((b) => `- ${b.from}-${b.to}秒：${b.textJa}`));
+  if (enRef) lines.push('', '### 参考：英語の指示（意味は上の日本語と同じ）', enRef);
+  lines.push('', '## キャラクター');
+  if (chara) {
+    lines.push(`- 名前：${chara.name || '（未入力）'}`);
+    const keep = chara.mustKeep.filter((k) => k.text.trim());
+    if (keep.length) lines.push(`- 変えてはいけない要素：${keep.map((k) => k.text.trim()).join('、')}`);
+  }
+  lines.push(`- 許容できる変化：${allowed.join('、')}`);
+  lines.push(`- 再生成を検討する条件：${regen.join('、')}`);
+  lines.push('', '## 音声', `- ${GEN_AUDIO_JA[rc.genAudio]}。生成直後のクリップには、無音を指示しても音声が付くことがあるため、納品前に確認してください`);
+  lines.push('', '## 試行と費用');
+  lines.push(`- 最大試行回数：${rc.maxAttempts}回。これは試行回数の上限であり、自動で再生成してよいという許可ではありません。再生成する前に、崩れた箇所と理由を伝えて利用者の確認を取ってください`);
+  lines.push(`- 上限に達しても条件を満たさない場合：${rc.fallback === 'still' ? '開始フレームを使った静止画演出（ゆっくりしたズーム等）への差し替えを提案してください' : rc.fallback === 'drop' ? 'このカットは使わない前提で報告してください' : '差し替えは行わず、結果を報告してください'}`);
+  lines.push('- 有料サービスの利用やクレジット消費を伴う生成は、この依頼とは別に利用者の承認が必要です。承認なしに実行しないでください');
+  if (checks.length) lines.push('', '## 生成後の確認項目', ...checks.map((x) => `- ${x}`));
+  lines.push('', '## 禁止事項', '- 生成動画の中に文字を描かせない（タイトル・テロップは編集で載せる）', '- 確認していない素材や情報を、確認したと書かない', '- 未検証の効果を断定しない');
+  lines.push('', '## 完成条件', `- 尺・比率・解像度・音声の扱いが上記のとおりであること（数値で確認してください）`, '- 動きの自然さと音の最終判断は利用者が行います。フレーム抽出の結果を添えて報告してください');
+  lines.push('', '## 結果の返し方', '次の形のJSONで返してください（工房の「保存・設定」から読み込めます）。', '```json', JSON.stringify({ format: 'video-prompt-studio/result-log', version: 1, projectId: p.id, revision: p.revision, service: 'muse', reportedAt: 'ISO8601', entries: [{ cutId: c.id, attempt: 1, method: rc.method, model: 'Muse Video', outcome: 'adopted | rejected | retry | replaced', reason: '', issues: [], fileName: '' }] }, null, 2), '```');
+  lines.push('', '## 生成できない環境だった場合', '- 動画生成が使えない場合は、PIXAI向けのプロンプトへの切り替えか、静止画演出での納品を利用者に提案してください');
+  const text = lines.join('\n');
+  return {
+    ...base,
+    sections: [{ id: 'brief', label: 'Museへの制作指示書', text, copy: true }],
+    log: els.some((e) => e.untranslated) ? [] : [],
+    notices: [...(svc?.noticesJa ?? []), ...(svc?.basisNoteJa ? [svc.basisNoteJa] : [])],
+    overLimit: false,
+    length: text.length,
+    limit: null,
+  };
+}

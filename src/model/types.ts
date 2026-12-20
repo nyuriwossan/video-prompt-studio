@@ -1,0 +1,251 @@
+// 共通映像設計データ（設計書v0.2 6章）。特定の生成AIに依存しない。project.json がこの形で保存され、唯一の正になる。
+
+/** 値の取り方。auto=お任せ / unset=指定なし / none=使わない / set=指定 */
+export type FieldMode = 'auto' | 'unset' | 'none' | 'set';
+export interface Field<T> {
+  m: FieldMode;
+  v?: T;
+  /** 値を保持したまま出力しない */
+  off?: boolean;
+}
+
+export type Mode = 'image' | 'pv' | 'music';
+export type Aspect = '9:16' | '16:9' | '4:5' | '1:1';
+export type SnsId = 'vertical_short' | 'feed' | 'horizontal';
+export type ShotSize = 'wide' | 'full' | 'upper' | 'closeup' | 'detail';
+export type CutMethod = 'video' | 'still' | 'title';
+export type TransitionKind = 'cut' | 'dissolve' | 'fade_black' | 'fade_white';
+export type Pronoun = 'she' | 'he' | 'neutral' | 'name';
+export type RefRole = 'identity' | 'outfit' | 'background' | 'style' | 'expression';
+export type MaterialType =
+  | 'base' | 'three_view' | 'front' | 'side' | 'back' | 'full_body' | 'upper_body' | 'face'
+  | 'expression' | 'pose' | 'costume' | 'background' | 'group' | 'storyboard'
+  | 'start_frame' | 'end_frame' | 'still_image' | 'title_background' | 'other';
+export type TelopStyleId = 'standard' | 'band' | 'title' | 'subtle';
+export type ServiceId = string;
+
+export interface Plan {
+  purpose: Field<string>;
+  durationSec: Field<number>;
+  sns: Field<SnsId>;
+  aspect: Field<Aspect>;
+  presetId: Field<string>;
+  styleNote: Field<string>;
+  /** 画風の文言を固定する（文字数調整で削らない） */
+  styleLocked: boolean;
+  moods: Field<string[]>;
+  appeal: Field<string>;
+  title?: string;
+  credits?: string;
+}
+
+export interface KeepItem {
+  text: string;
+  /** true なら文字数調整で削らない（既定 true） */
+  locked: boolean;
+}
+
+export interface Character {
+  id: string;
+  name: string;
+  pronoun: Pronoun;
+  /** 英文プロンプトで名前を使うときの表記（例: Teo） */
+  nameEn?: string;
+  descEn?: string;
+  mustKeep: KeepItem[];
+  allowedChanges: Field<string[]>;
+  regenConditions: Field<string[]>;
+}
+
+export interface AssetAttrs {
+  outfit?: string;
+  location?: string;
+  pose?: string;
+  expression?: string;
+  shotSize?: ShotSize;
+  timeOfDay?: string;
+}
+
+export interface AssetRef {
+  id: string;
+  kind: 'image' | 'audio';
+  name: string;
+  mime: string;
+  ext: string;
+  bytes: number;
+  width?: number;
+  height?: number;
+  durationSec?: number;
+  type: MaterialType;
+  characterId?: string;
+  attrs: AssetAttrs;
+  usage: 'generation' | 'design_only';
+  rights?: { source?: string; license?: string; memo?: string };
+  addedAt: string;
+}
+
+export interface FrameRef {
+  assetId?: string;
+  materialId?: string;
+}
+
+export interface CutRef {
+  assetId: string;
+  role: RefRole;
+  characterId?: string;
+}
+
+export interface ResultLog {
+  at: string;
+  serviceId: string;
+  model?: string;
+  method: CutMethod;
+  attempt: number;
+  promptSnapshot?: string;
+  outcome: 'adopted' | 'rejected' | 'retry' | 'replaced';
+  reason?: string;
+  issues: string[];
+  fileName?: string;
+  note?: string;
+  source: 'manual' | 'import';
+}
+
+export interface Cut {
+  id: string;
+  label?: string;
+  role?: string;
+  method: Field<CutMethod>;
+  /** 完成映像上の尺 D（前後のトランジションを含む） */
+  durationSec: number;
+  /** 生成尺 G（動画生成のみ） */
+  genSec: Field<number>;
+  /** 生成クリップ内の採用開始秒 */
+  useIn: Field<number>;
+  genUnitId?: string;
+  stillMotion: Field<'none' | 'zoom_in' | 'zoom_out' | 'pan_left' | 'pan_right'>;
+  transitionOut: { kind: Field<TransitionKind>; sec: number };
+  priority: Field<'required' | 'optional'>;
+  /** 試行回数の上限。自動再生成の許可ではない（v0.2.1） */
+  maxAttempts: Field<number>;
+  fallback: Field<'still' | 'drop' | 'none'>;
+  genAudio: Field<'remove' | 'use' | 'replace'>;
+  subjects: string[];
+  startFrame?: FrameRef;
+  endFrame?: FrameRef;
+  refs: CutRef[];
+  shotSize: Field<ShotSize>;
+  motions: Field<string[]>;
+  camera: Field<string>;
+  directions: Field<string[]>;
+  speed: Field<'slow' | 'normal' | 'fast'>;
+  beats?: { from: number; to: number; textJa: string; textEn?: string }[];
+  avoid: string[];
+  freeJa?: string;
+  freeEn?: string;
+  sfx?: string;
+  results: ResultLog[];
+}
+
+export interface Telop {
+  id: string;
+  text: string;
+  startSec: number;
+  endSec: number;
+  anchorCutId?: string;
+  position: 'top_safe' | 'center' | 'lower_safe';
+  offsetPct: number;
+  styleId: Field<TelopStyleId>;
+}
+
+export interface Marker {
+  id: string;
+  t: number;
+  label: string;
+  kind: 'section' | 'peak' | 'afterglow' | 'other';
+  status: 'candidate' | 'confirmed';
+  source: 'user' | 'music_studio' | 'rms';
+}
+
+export interface Loudness {
+  lufs: number;
+  truePeak: number;
+  sfxDb: number;
+  underVoiceDb: number;
+}
+
+export interface AudioTrack {
+  assetId: string;
+  durationSec: number;
+  peaks: number[];
+  rms: number[];
+  useFrom: number;
+  useTo: number;
+  bgmAt: number;
+  fadeIn: Field<number>;
+  fadeOut: Field<number>;
+  bpm?: { value: number; source: 'manual' | 'tap' | 'music_studio'; confirmed: boolean };
+  beatOffset: number;
+  beatsPerBar: number;
+  loudness: Field<Loudness>;
+  markers: Marker[];
+  syncPoints: { id: string; markerId: string; cutId: string }[];
+}
+
+export interface MaterialItem {
+  id: string;
+  scope: 'shared' | 'cut';
+  type: MaterialType;
+  characterId?: string;
+  attrs: AssetAttrs;
+  cutId?: string;
+  role?: 'start_frame' | 'end_frame' | 'still_image' | 'title_background' | 'storyboard';
+  priority: 'required' | 'recommended' | 'optional';
+  reasonJa: string;
+  compositionJa: string;
+  cutIds: string[];
+  ruleIds: string[];
+  status: 'suggested' | 'have' | 'make' | 'skip';
+  assetId?: string;
+  manual?: boolean;
+}
+
+export interface OutputSettings {
+  /** 出力先（generic_en / generic_ja / pixai / pixai_studio / muse / その他のサービスID） */
+  target: ServiceId;
+  pixaiModel?: string;
+  /** Muse 宛てで辞書の英語例文を参考として併記する */
+  museEnglishReference: boolean;
+  /** 利用者が上限超過のまま出力することを選んだカット */
+  allowOverLimit: string[];
+}
+
+export interface ConsultSettings {
+  scope: 'strict' | 'adjust' | 'bold';
+  purposes: string[];
+  extraJa?: string;
+}
+
+export interface Project {
+  format: 'video-prompt-studio/project';
+  version: number;
+  appVersion: string;
+  id: string;
+  /** 保存のたびに+1。出力に入れて版の取り違えを検出する */
+  revision: number;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  mode: Mode;
+  plan: Plan;
+  characters: Character[];
+  assetRefs: AssetRef[];
+  audio?: AudioTrack;
+  cuts: Cut[];
+  telops: Telop[];
+  materialPlan: MaterialItem[];
+  production: { trialCutIds: Field<string[]> };
+  output: OutputSettings;
+  consult: ConsultSettings;
+  /** 利用者が「意図的に採用」した警告のID */
+  acks: string[];
+}

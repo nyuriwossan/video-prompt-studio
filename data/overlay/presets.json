@@ -1,0 +1,1353 @@
+{
+ "version": "0.2.1",
+ "source": "data/source/07_short_video_presets.md",
+ "note": "構成・秒数は設計提案で、効果は未検証。役割 hook/climax/title は優先度「必須」の初期値になる",
+ "presets": [
+  {
+   "id": "P01",
+   "nameJa": "キャラクター紹介PV・20秒",
+   "purpose": "character_pv",
+   "baseDurationSec": 20,
+   "aspects": [
+    "9:16"
+   ],
+   "aimJa": "顔と名前と一番の魅力を最速で覚えてもらう",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 3,
+     "shot": "closeup",
+     "motions": [
+      "blink_breathing",
+      "smile_laugh"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "telop": "名前",
+     "noteJa": "目を開けて微笑む"
+    },
+    {
+     "role": "intro",
+     "sec": 4,
+     "shot": "full",
+     "motions": [
+      "turn_around"
+     ],
+     "directions": [],
+     "camera": "dolly_in",
+     "noteJa": "全身で振り返る"
+    },
+    {
+     "role": "develop",
+     "sec": 2,
+     "shot": "upper",
+     "motions": [
+      "expression_change"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "表情差分（笑顔）"
+    },
+    {
+     "role": "develop",
+     "sec": 2,
+     "shot": "upper",
+     "motions": [
+      "expression_change"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "表情差分（真剣）"
+    },
+    {
+     "role": "climax",
+     "sec": 4,
+     "shot": "full",
+     "motions": [
+      "hold_pose"
+     ],
+     "directions": [
+      "lens_flare"
+     ],
+     "camera": "low_angle",
+     "noteJa": "決めポーズ・衣装の見せ場"
+    },
+    {
+     "role": "develop",
+     "sec": 3,
+     "shot": "detail",
+     "motions": [
+      "hair_sway",
+      "cloth_sway"
+     ],
+     "directions": [
+      "wind"
+     ],
+     "camera": "locked",
+     "noteJa": "髪・衣装の揺れの寄り"
+    },
+    {
+     "role": "afterglow",
+     "sec": 2,
+     "shot": "closeup",
+     "motions": [
+      "smile_laugh"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "telop": "タイトル",
+     "noteJa": "冒頭に近い絵でループを意識"
+    }
+   ],
+   "notesJa": "情報は「名前＋魅力1つ」に絞る",
+   "materialsJa": [
+    "顔アップ",
+    "背面／側面",
+    "全身",
+    "表情差分",
+    "決めポーズ"
+   ]
+  },
+  {
+   "id": "P02",
+   "nameJa": "キャラクター紹介PV・45秒",
+   "purpose": "character_pv",
+   "baseDurationSec": 45,
+   "aspects": [
+    "9:16",
+    "16:9"
+   ],
+   "aimJa": "人物像と得意なことを順に見せる",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 4,
+     "shot": "closeup",
+     "motions": [
+      "smile_laugh"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "telop": "名前"
+    },
+    {
+     "role": "intro",
+     "sec": 5,
+     "shot": "full",
+     "motions": [
+      "cloth_sway"
+     ],
+     "directions": [],
+     "camera": "tilt",
+     "noteJa": "全身と衣装"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "upper",
+     "motions": [
+      "finger_gesture"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "日常の仕草"
+    },
+    {
+     "role": "develop",
+     "sec": 6,
+     "shot": "full",
+     "motions": [
+      "action_sword"
+     ],
+     "directions": [
+      "motion_blur"
+     ],
+     "camera": "tracking",
+     "noteJa": "能力・得意分野のアクション"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "full",
+     "motions": [
+      "action_sword"
+     ],
+     "directions": [],
+     "camera": "low_angle",
+     "noteJa": "アクションの続き"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "upper",
+     "motions": [
+      "two_people_interaction"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "関係性（他キャラとの一瞬）"
+    },
+    {
+     "role": "climax",
+     "sec": 6,
+     "shot": "full",
+     "motions": [
+      "hold_pose"
+     ],
+     "directions": [
+      "lens_flare"
+     ],
+     "camera": "low_angle",
+     "telop": "セリフ風テロップ"
+    },
+    {
+     "role": "afterglow",
+     "sec": 5,
+     "shot": "closeup",
+     "motions": [
+      "smile_laugh"
+     ],
+     "directions": [],
+     "camera": "dolly_in"
+    },
+    {
+     "role": "title",
+     "sec": 4,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "method": "title",
+     "telop": "タイトル"
+    }
+   ],
+   "notesJa": "静（表情）→動（アクション）→静（余韻）。BGMのサビ頭に決めポーズを合わせる",
+   "materialsJa": [
+    "顔アップ",
+    "全身",
+    "ポーズ差分",
+    "他キャラの立ち絵"
+   ]
+  },
+  {
+   "id": "P03",
+   "nameJa": "物語紹介PV・30秒",
+   "purpose": "story_pv",
+   "baseDurationSec": 30,
+   "aspects": [
+    "16:9",
+    "9:16"
+   ],
+   "aimJa": "あらすじではなく「問い」を残す",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 4,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "light_particles"
+     ],
+     "camera": "dolly_in",
+     "noteJa": "象徴的な一場面"
+    },
+    {
+     "role": "intro",
+     "sec": 5,
+     "shot": "upper",
+     "motions": [
+      "gaze_shift"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "主人公の日常"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "full",
+     "motions": [
+      "turn_around"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "異変・出会い"
+    },
+    {
+     "role": "develop",
+     "sec": 3,
+     "shot": "full",
+     "motions": [
+      "running"
+     ],
+     "directions": [],
+     "camera": "tracking",
+     "noteJa": "対立・危機の断片1"
+    },
+    {
+     "role": "develop",
+     "sec": 3,
+     "shot": "closeup",
+     "motions": [
+      "tearful"
+     ],
+     "directions": [],
+     "camera": "crash_zoom",
+     "noteJa": "対立・危機の断片2"
+    },
+    {
+     "role": "climax",
+     "sec": 5,
+     "shot": "closeup",
+     "motions": [
+      "expression_change"
+     ],
+     "directions": [],
+     "camera": "dolly_in",
+     "noteJa": "感情の山場"
+    },
+    {
+     "role": "title",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "method": "title",
+     "telop": "タイトルと公開情報"
+    }
+   ],
+   "notesJa": "ネタバレの核心は見せない。場面転換は編集のディゾルブ等で",
+   "materialsJa": [
+    "象徴的な背景",
+    "主人公の顔アップ",
+    "全身"
+   ]
+  },
+  {
+   "id": "P04",
+   "nameJa": "物語紹介PV・60秒",
+   "purpose": "story_pv",
+   "baseDurationSec": 60,
+   "aspects": [
+    "16:9"
+   ],
+   "aimJa": "世界・主人公・危機・決意を章立てで見せる",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "camera": "crane"
+    },
+    {
+     "role": "intro",
+     "sec": 6,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "camera": "pan",
+     "noteJa": "世界"
+    },
+    {
+     "role": "intro",
+     "sec": 5,
+     "shot": "upper",
+     "motions": [
+      "gaze_shift"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "主人公"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "upper",
+     "motions": [
+      "two_people_interaction"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "仲間"
+    },
+    {
+     "role": "develop",
+     "sec": 6,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "fog"
+     ],
+     "camera": "dolly_out",
+     "noteJa": "危機"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "full",
+     "motions": [
+      "running"
+     ],
+     "directions": [],
+     "camera": "tracking",
+     "noteJa": "危機の拡大"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "full",
+     "motions": [
+      "action_sword"
+     ],
+     "directions": [],
+     "camera": "handheld"
+    },
+    {
+     "role": "climax",
+     "sec": 4,
+     "shot": "full",
+     "motions": [
+      "action_sword"
+     ],
+     "directions": [
+      "motion_blur"
+     ],
+     "camera": "low_angle"
+    },
+    {
+     "role": "climax",
+     "sec": 4,
+     "shot": "closeup",
+     "motions": [
+      "tearful"
+     ],
+     "directions": [],
+     "camera": "crash_zoom"
+    },
+    {
+     "role": "afterglow",
+     "sec": 6,
+     "shot": "closeup",
+     "motions": [
+      "expression_change"
+     ],
+     "directions": [],
+     "camera": "dolly_in",
+     "noteJa": "静かな決意の表情"
+    },
+    {
+     "role": "title",
+     "sec": 9,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "method": "title",
+     "telop": "タイトル"
+    }
+   ],
+   "notesJa": "テロップは章立てのように短く",
+   "materialsJa": [
+    "背景単体",
+    "主人公の顔アップ",
+    "全身",
+    "仲間の立ち絵"
+   ]
+  },
+  {
+   "id": "P05",
+   "nameJa": "世界観紹介・30秒",
+   "purpose": "world",
+   "baseDurationSec": 30,
+   "aspects": [
+    "16:9",
+    "9:16"
+   ],
+   "aimJa": "場所の美しさと空気感",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 6,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "camera": "crane"
+    },
+    {
+     "role": "intro",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "camera": "dolly_in"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "light_particles"
+     ],
+     "camera": "locked"
+    },
+    {
+     "role": "develop",
+     "sec": 4,
+     "shot": "wide",
+     "motions": [
+      "hair_sway"
+     ],
+     "directions": [],
+     "camera": "pan",
+     "noteJa": "人物は小さく1カット"
+    },
+    {
+     "role": "climax",
+     "sec": 5,
+     "shot": "detail",
+     "motions": [],
+     "directions": [],
+     "camera": "focus_pull"
+    },
+    {
+     "role": "afterglow",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "fog"
+     ],
+     "camera": "dolly_out"
+    }
+   ],
+   "notesJa": "カメラはゆっくりしたドリー／パン中心、人物の動作は最小",
+   "materialsJa": [
+    "背景単体（場所ごと）",
+    "時間帯違い"
+   ]
+  },
+  {
+   "id": "P06",
+   "nameJa": "世界観紹介・60秒",
+   "purpose": "world",
+   "baseDurationSec": 60,
+   "aspects": [
+    "16:9"
+   ],
+   "aimJa": "夜明け→昼→夕→夜の時間経過で4章",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "fog"
+     ],
+     "camera": "crane",
+     "noteJa": "夜明け"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "camera": "pan",
+     "noteJa": "夜明け"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "lighting_change"
+     ],
+     "camera": "dolly_in",
+     "noteJa": "夜明け"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "sparkle"
+     ],
+     "camera": "locked",
+     "noteJa": "昼"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "camera": "tracking",
+     "noteJa": "昼"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "camera": "dolly_out",
+     "noteJa": "昼"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "lens_flare"
+     ],
+     "camera": "pan",
+     "noteJa": "夕"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "time_passage"
+     ],
+     "camera": "locked",
+     "noteJa": "夕"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "color_grade"
+     ],
+     "camera": "dolly_in",
+     "noteJa": "夕"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "light_particles"
+     ],
+     "camera": "crane",
+     "noteJa": "夜"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "rain"
+     ],
+     "camera": "locked",
+     "noteJa": "夜"
+    },
+    {
+     "role": "afterglow",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "camera": "dolly_out",
+     "noteJa": "夜・余韻"
+    }
+   ],
+   "notesJa": "色調の文言は章ごとに変え、画風の文言は共通で固定",
+   "materialsJa": [
+    "背景単体",
+    "時間帯違い"
+   ]
+  },
+  {
+   "id": "P07",
+   "nameJa": "MV・45秒",
+   "purpose": "mv",
+   "baseDurationSec": 45,
+   "aspects": [
+    "9:16"
+   ],
+   "aimJa": "曲のサビ区間に合わせた映像",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 5,
+     "shot": "upper",
+     "motions": [
+      "blink_breathing"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "イントロ"
+    },
+    {
+     "role": "intro",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [
+      "finger_gesture"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "Aメロ"
+    },
+    {
+     "role": "intro",
+     "sec": 4,
+     "shot": "full",
+     "motions": [
+      "walking"
+     ],
+     "directions": [],
+     "camera": "tracking",
+     "noteJa": "Aメロ"
+    },
+    {
+     "role": "climax",
+     "sec": 6,
+     "shot": "full",
+     "motions": [
+      "dance"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "サビ頭の決め"
+    },
+    {
+     "role": "develop",
+     "sec": 6,
+     "shot": "closeup",
+     "motions": [
+      "expression_change"
+     ],
+     "directions": [],
+     "camera": "dolly_in",
+     "noteJa": "間奏"
+    },
+    {
+     "role": "climax",
+     "sec": 4,
+     "shot": "full",
+     "motions": [
+      "dance"
+     ],
+     "directions": [],
+     "camera": "orbit",
+     "noteJa": "サビ（画角違い）"
+    },
+    {
+     "role": "climax",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [
+      "dance"
+     ],
+     "directions": [],
+     "camera": "locked"
+    },
+    {
+     "role": "climax",
+     "sec": 4,
+     "shot": "closeup",
+     "motions": [
+      "smile_laugh"
+     ],
+     "directions": [],
+     "camera": "locked"
+    },
+    {
+     "role": "afterglow",
+     "sec": 8,
+     "shot": "closeup",
+     "motions": [
+      "hair_sway"
+     ],
+     "directions": [],
+     "camera": "dolly_out",
+     "telop": "タイトル"
+    }
+   ],
+   "notesJa": "正確な拍同期・口パクは生成に期待せず、編集のカット点で合わせる",
+   "materialsJa": [
+    "顔アップ",
+    "全身",
+    "ダンスの開始・決めポーズ"
+   ]
+  },
+  {
+   "id": "P08",
+   "nameJa": "MV・60秒",
+   "purpose": "mv",
+   "baseDurationSec": 60,
+   "aspects": [
+    "16:9"
+   ],
+   "aimJa": "曲構成（イントロ/A/B/サビ/アウトロ）にカット群を対応させる",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 6,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "camera": "crane",
+     "noteJa": "イントロ"
+    },
+    {
+     "role": "intro",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [
+      "gaze_shift"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "Aメロ"
+    },
+    {
+     "role": "intro",
+     "sec": 4,
+     "shot": "full",
+     "motions": [
+      "walking"
+     ],
+     "directions": [],
+     "camera": "tracking",
+     "noteJa": "Aメロ"
+    },
+    {
+     "role": "intro",
+     "sec": 4,
+     "shot": "closeup",
+     "motions": [
+      "blink_breathing"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "Aメロ"
+    },
+    {
+     "role": "develop",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [
+      "turn_around"
+     ],
+     "directions": [],
+     "camera": "dolly_in",
+     "noteJa": "Bメロ"
+    },
+    {
+     "role": "develop",
+     "sec": 4,
+     "shot": "full",
+     "motions": [
+      "hand_reach"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "Bメロ"
+    },
+    {
+     "role": "climax",
+     "sec": 4,
+     "shot": "full",
+     "motions": [
+      "dance"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "サビ"
+    },
+    {
+     "role": "climax",
+     "sec": 4,
+     "shot": "full",
+     "motions": [
+      "dance"
+     ],
+     "directions": [],
+     "camera": "orbit",
+     "noteJa": "サビ"
+    },
+    {
+     "role": "climax",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [
+      "dance"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "サビ"
+    },
+    {
+     "role": "climax",
+     "sec": 4,
+     "shot": "closeup",
+     "motions": [
+      "smile_laugh"
+     ],
+     "directions": [],
+     "camera": "crash_zoom",
+     "noteJa": "サビ"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "light_particles"
+     ],
+     "camera": "pan",
+     "noteJa": "間奏"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "closeup",
+     "motions": [
+      "expression_change"
+     ],
+     "directions": [],
+     "camera": "dolly_in",
+     "noteJa": "間奏"
+    },
+    {
+     "role": "afterglow",
+     "sec": 8,
+     "shot": "wide",
+     "motions": [
+      "hair_sway"
+     ],
+     "directions": [],
+     "camera": "dolly_out",
+     "telop": "タイトル",
+     "noteJa": "アウトロ"
+    }
+   ],
+   "notesJa": "同じ動作の画角違いをサビで再利用すると、統一感とコスト削減の両立が狙える（未検証）",
+   "materialsJa": [
+    "顔アップ",
+    "全身",
+    "背景単体"
+   ]
+  },
+  {
+   "id": "P09",
+   "nameJa": "ゲーム風オープニング・45秒",
+   "purpose": "game_op",
+   "baseDurationSec": 45,
+   "aspects": [
+    "16:9"
+   ],
+   "aimJa": "世界と仲間を見せ、最後にタイトル",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 5,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "light_particles"
+     ],
+     "camera": "crane",
+     "noteJa": "世界の象徴"
+    },
+    {
+     "role": "intro",
+     "sec": 5,
+     "shot": "full",
+     "motions": [
+      "turn_around"
+     ],
+     "directions": [],
+     "camera": "low_angle",
+     "noteJa": "主人公登場"
+    },
+    {
+     "role": "develop",
+     "sec": 3,
+     "shot": "upper",
+     "motions": [
+      "smile_laugh"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "仲間1"
+    },
+    {
+     "role": "develop",
+     "sec": 3,
+     "shot": "upper",
+     "motions": [
+      "head_turn"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "仲間2"
+    },
+    {
+     "role": "develop",
+     "sec": 3,
+     "shot": "upper",
+     "motions": [
+      "gaze_shift"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "仲間3"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "full",
+     "motions": [
+      "hold_pose"
+     ],
+     "directions": [
+      "fog"
+     ],
+     "camera": "low_angle",
+     "noteJa": "敵・危機"
+    },
+    {
+     "role": "develop",
+     "sec": 5,
+     "shot": "full",
+     "motions": [
+      "running"
+     ],
+     "directions": [],
+     "camera": "tracking",
+     "noteJa": "危機"
+    },
+    {
+     "role": "climax",
+     "sec": 4,
+     "shot": "full",
+     "motions": [
+      "action_sword"
+     ],
+     "directions": [
+      "motion_blur"
+     ],
+     "camera": "crash_zoom"
+    },
+    {
+     "role": "climax",
+     "sec": 6,
+     "shot": "wide",
+     "motions": [
+      "hold_pose"
+     ],
+     "directions": [],
+     "camera": "dolly_out",
+     "noteJa": "全員集合の決め絵"
+    },
+    {
+     "role": "title",
+     "sec": 6,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "method": "title",
+     "telop": "タイトル"
+    }
+   ],
+   "notesJa": "人物紹介は人数分カットが要るため3人までが現実的。集合絵は開始フレーム用に用意",
+   "materialsJa": [
+    "主人公の全身",
+    "仲間の立ち絵",
+    "集合絵",
+    "背景単体"
+   ]
+  },
+  {
+   "id": "P10",
+   "nameJa": "シネマティック予告編・30秒",
+   "purpose": "trailer",
+   "baseDurationSec": 30,
+   "aspects": [
+    "16:9"
+   ],
+   "aimJa": "断片を刻み、山場と引きで終える",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 3,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "method": "title",
+     "telop": "静かな一言"
+    },
+    {
+     "role": "develop",
+     "sec": 2,
+     "shot": "closeup",
+     "motions": [
+      "gaze_shift"
+     ],
+     "directions": [
+      "film_grain"
+     ],
+     "camera": "locked"
+    },
+    {
+     "role": "develop",
+     "sec": 2,
+     "shot": "full",
+     "motions": [
+      "running"
+     ],
+     "directions": [],
+     "camera": "handheld"
+    },
+    {
+     "role": "develop",
+     "sec": 2,
+     "shot": "detail",
+     "motions": [],
+     "directions": [],
+     "camera": "focus_pull"
+    },
+    {
+     "role": "develop",
+     "sec": 2,
+     "shot": "upper",
+     "motions": [
+      "turn_around"
+     ],
+     "directions": [],
+     "camera": "dutch_angle"
+    },
+    {
+     "role": "develop",
+     "sec": 2,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "fog"
+     ],
+     "camera": "dolly_in"
+    },
+    {
+     "role": "develop",
+     "sec": 4,
+     "shot": "closeup",
+     "motions": [
+      "blink_breathing"
+     ],
+     "directions": [
+      "vignette"
+     ],
+     "camera": "locked",
+     "noteJa": "無音に近い静"
+    },
+    {
+     "role": "climax",
+     "sec": 5,
+     "shot": "full",
+     "motions": [
+      "action_sword"
+     ],
+     "directions": [
+      "lens_flare"
+     ],
+     "camera": "low_angle"
+    },
+    {
+     "role": "title",
+     "sec": 4,
+     "shot": "wide",
+     "motions": [],
+     "directions": [],
+     "method": "title",
+     "telop": "タイトル"
+    },
+    {
+     "role": "afterglow",
+     "sec": 4,
+     "shot": "closeup",
+     "motions": [
+      "smile_laugh"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "最後に一瞬の「引き」"
+    }
+   ],
+   "notesJa": "フィルムグレイン・斜め構図・逆光。音の緩急は編集側",
+   "materialsJa": [
+    "顔アップ",
+    "全身",
+    "背景単体"
+   ]
+  },
+  {
+   "id": "P11",
+   "nameJa": "日常・癒やし・20秒",
+   "purpose": "daily",
+   "baseDurationSec": 20,
+   "aspects": [
+    "9:16"
+   ],
+   "aimJa": "動きを増やしすぎない穏やかさ",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 4,
+     "shot": "wide",
+     "motions": [],
+     "directions": [
+      "lighting_change"
+     ],
+     "camera": "locked",
+     "noteJa": "窓辺の光"
+    },
+    {
+     "role": "intro",
+     "sec": 4,
+     "shot": "closeup",
+     "motions": [
+      "blink_breathing"
+     ],
+     "directions": [],
+     "camera": "locked"
+    },
+    {
+     "role": "develop",
+     "sec": 4,
+     "shot": "detail",
+     "motions": [
+      "finger_gesture"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "お茶・読書の手元"
+    },
+    {
+     "role": "develop",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [
+      "hair_sway"
+     ],
+     "directions": [
+      "wind"
+     ],
+     "camera": "dolly_in"
+    },
+    {
+     "role": "afterglow",
+     "sec": 4,
+     "shot": "closeup",
+     "motions": [
+      "smile_laugh"
+     ],
+     "directions": [],
+     "camera": "locked",
+     "noteJa": "微笑んで目を閉じる"
+    }
+   ],
+   "notesJa": "カメラ固定とゆっくりしたドリーインのみ。テロップは最小か無し",
+   "materialsJa": [
+    "顔アップ",
+    "上半身",
+    "背景単体"
+   ]
+  },
+  {
+   "id": "P12",
+   "nameJa": "イラストスライドショー・30秒",
+   "purpose": "slideshow",
+   "baseDurationSec": 30,
+   "aspects": [
+    "9:16",
+    "4:5"
+   ],
+   "aimJa": "既存イラストを生成なしで見せる入門・試作用",
+   "cuts": [
+    {
+     "role": "hook",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [],
+     "directions": [],
+     "method": "still"
+    },
+    {
+     "role": "develop",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [],
+     "directions": [],
+     "method": "still"
+    },
+    {
+     "role": "develop",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [],
+     "directions": [],
+     "method": "still"
+    },
+    {
+     "role": "develop",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [],
+     "directions": [],
+     "method": "still"
+    },
+    {
+     "role": "develop",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [],
+     "directions": [],
+     "method": "still"
+    },
+    {
+     "role": "develop",
+     "sec": 3,
+     "shot": "upper",
+     "motions": [],
+     "directions": [],
+     "method": "still"
+    },
+    {
+     "role": "develop",
+     "sec": 3,
+     "shot": "upper",
+     "motions": [],
+     "directions": [],
+     "method": "still"
+    },
+    {
+     "role": "afterglow",
+     "sec": 4,
+     "shot": "upper",
+     "motions": [],
+     "directions": [],
+     "method": "still"
+    }
+   ],
+   "notesJa": "生成を使わず、編集のズーム・パンで動かす。最後に一番の絵とタイトル",
+   "materialsJa": [
+    "画角違い・表情違いのイラスト"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,54 @@
+{
+ "version": "0.2.1",
+ "note": "文字の高さは画面の高さに対する%。書体は系統のみ指定（Noto Sans/Serif CJK JP などを想定）",
+ "styles": [
+  {
+   "id": "standard",
+   "nameJa": "標準",
+   "heightPct": 5,
+   "color": "#FFFFFF",
+   "strokeColor": "#000000",
+   "strokePx": 4,
+   "band": null,
+   "font": "gothic",
+   "weight": 700
+  },
+  {
+   "id": "band",
+   "nameJa": "帯",
+   "heightPct": 4.5,
+   "color": "#FFFFFF",
+   "strokeColor": null,
+   "strokePx": 0,
+   "band": {
+    "color": "#000000",
+    "opacity": 0.55,
+    "padPct": 1.2
+   },
+   "font": "gothic",
+   "weight": 700
+  },
+  {
+   "id": "title",
+   "nameJa": "タイトル",
+   "heightPct": 9,
+   "color": "#FFFFFF",
+   "strokeColor": "#000000",
+   "strokePx": 6,
+   "band": null,
+   "font": "mincho",
+   "weight": 700
+  },
+  {
+   "id": "subtle",
+   "nameJa": "控えめ",
+   "heightPct": 3.5,
+   "color": "#FFFFFF",
+   "strokeColor": "#000000",
+   "strokePx": 2,
+   "band": null,
+   "font": "gothic",
+   "weight": 500
+  }
+ ]
+}

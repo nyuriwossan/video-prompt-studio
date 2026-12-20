@@ -1,0 +1,8 @@
+node_modules
+dist
+dist-staging
+test-results
+playwright-report
+.vite
+reports/screens
+reports/e2e.json

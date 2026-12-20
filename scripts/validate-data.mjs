@@ -1,0 +1,57 @@
+// 実行時データの検査。エラーがあればビルドを止める。
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+const read = (p) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
+const errors = [];
+const warns = [];
+const dict = read('public/data/dictionary.json').items;
+const ids = new Set();
+for (const it of dict) {
+  if (ids.has(it.id)) errors.push(`辞書ID重複: ${it.id}`);
+  ids.add(it.id);
+  const tokens = it.en.match(/\{[^}]*\}/g) || [];
+  for (const t of tokens) if (!['{S}', '{s}', '{P}', '{p}', '{o}'].includes(t)) errors.push(`${it.id}: 英文に未知の差し込み ${t}`);
+  for (const t of it.ja.match(/\{[^}]*\}/g) || []) if (t !== '{名}') errors.push(`${it.id}: 日本語に未知の差し込み ${t}`);
+  if (/\b(She|she|Her|her|He|he|His|his|him)\b/.test(it.en)) warns.push(`${it.id}: 英文に代名詞が残っている（${it.en}）`);
+  if (/彼女|彼/.test(it.ja)) warns.push(`${it.id}: 日本語に代名詞が残っている`);
+}
+for (const it of dict) for (const c of it.conflicts) if (!ids.has(c)) errors.push(`${it.id}: conflicts に存在しないID ${c}`);
+const overlay = read('data/overlay/dictionary_overlay.json').items;
+for (const k of Object.keys(overlay)) if (!ids.has(k)) errors.push(`追記ファイルに原本にないID: ${k}`);
+const presets = read('public/data/presets.json').presets;
+const pids = new Set();
+for (const p of presets) {
+  if (pids.has(p.id)) errors.push(`プリセットID重複: ${p.id}`);
+  pids.add(p.id);
+  const sum = p.cuts.reduce((a, c) => a + c.sec, 0);
+  if (Math.abs(sum - p.baseDurationSec) > 1e-6) errors.push(`${p.id}: カット秒数の合計 ${sum} が ${p.baseDurationSec} と違う`);
+  for (const c of p.cuts) {
+    for (const m of c.motions) if (dict.find((d) => d.id === m)?.kind !== 'motion') errors.push(`${p.id}: 動きIDが不正 ${m}`);
+    for (const d of c.directions) if (dict.find((x) => x.id === d)?.kind !== 'direction') errors.push(`${p.id}: 演出IDが不正 ${d}`);
+    if (c.camera && dict.find((x) => x.id === c.camera)?.kind !== 'camera') errors.push(`${p.id}: カメラIDが不正 ${c.camera}`);
+  }
+}
+const sv = read('public/data/services.json');
+const basisOk = new Set(sv.basisValues);
+const walk = (path, v) => {
+  if (v && typeof v === 'object' && !Array.isArray(v) && 'basis' in v && 'value' in v) {
+    if (!basisOk.has(v.basis)) errors.push(`${path}: 不明な basis ${v.basis}`);
+    if (v.value === null && v.basis !== 'unknown') errors.push(`${path}: 値が null なのに basis が ${v.basis}`);
+    if (v.value !== null && v.basis === 'unknown') errors.push(`${path}: basis が unknown なのに値がある`);
+    if (!v.checkedAt) errors.push(`${path}: 確認日がない`);
+    return;
+  }
+  if (Array.isArray(v)) v.forEach((x, i) => walk(`${path}[${i}]`, x));
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(`${path}.${k}`, x);
+};
+const sids = new Set();
+for (const s of sv.services) {
+  if (sids.has(s.id)) errors.push(`サービスID重複: ${s.id}`);
+  sids.add(s.id);
+  walk(s.id, s);
+}
+mkdirSync(new URL('../reports/', import.meta.url), { recursive: true });
+const md = `# データ検証\n\n- 実行: ${new Date().toISOString()}\n- 辞書 ${dict.length}件・プリセット ${presets.length}件・サービス ${sv.services.length}件\n- 結果: ${errors.length ? 'FAIL' : 'PASS'}（エラー ${errors.length}・警告 ${warns.length}）\n\n${errors.map((e) => '- エラー: ' + e).join('\n')}\n${warns.map((e) => '- 警告: ' + e).join('\n')}\n`;
+writeFileSync(new URL('../reports/data-validation.md', import.meta.url), md);
+console.log(`validate-data: errors ${errors.length}, warnings ${warns.length}`);
+for (const e of [...errors, ...warns]) console.log(' ', e);
+if (errors.length) process.exit(1);
