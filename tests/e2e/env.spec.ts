@@ -12,6 +12,13 @@ async function swReady(page: Page) {
     return r?.active?.state === 'activated';
   }, undefined, { timeout: 15000 });
 }
+/** 指定したスコープ（末尾）の SW が activate を終えるまで待つ。getRegistration() は親スコープの本番SWを返すことがあるため */
+async function swReadyAt(page: Page, scopeEnd: string) {
+  await page.waitForFunction(async (end) => {
+    const rs = await navigator.serviceWorker.getRegistrations();
+    return rs.some((r) => r.scope.endsWith(end) && r.active?.state === 'activated');
+  }, scopeEnd, { timeout: 15000 });
+}
 async function newImageProject(page: Page) {
   await page.getByRole('button', { name: /手持ちの画像を動かす/ }).click();
   await expect(page.locator('.topbar')).toContainText('保存済み', { timeout: 5000 });
@@ -79,29 +86,30 @@ test('本番・検証版・既存工房の保存データが分かれていて�
   expect(r.cache).toBe('keep');
 });
 
-test('検証版のビルドを更新しても、本番のキャッシュと既存工房のキャッシュは消えない', async ({ page }) => {
+test('検証版のビルドを更新しても、本番・他の環境・既存工房のキャッシュは消えない', async ({ page }) => {
   await page.goto('/other-workshop/');
   await page.evaluate(() => (window as any).seed());
   await page.goto('/video-prompt-studio/');
-  await swReady(page);
+  await swReadyAt(page, '/video-prompt-studio/');
   await page.goto('/video-prompt-studio/staging/');
-  await swReady(page);
-  // 古いビルドのキャッシュを模して置き、検証版SWを入れ直す（activate で自分の古いキャッシュだけ消す）
+  await swReadyAt(page, '/video-prompt-studio/staging/');
+  // 古いビルドのキャッシュを模して置き、検証版SWだけを入れ直す（activate で自分の古いキャッシュだけ消す）
   await page.evaluate(async () => {
     await (await caches.open('vps-staging-oldbuild')).put('/video-prompt-studio/staging/old', new Response('old'));
-    await (await caches.open('vps-prod-oldbuild')).put('/video-prompt-studio/old', new Response('old'));
-    const r = await navigator.serviceWorker.getRegistration();
-    await r?.unregister();
+    // 他の環境の古いキャッシュの代わり（本番SW自身の activate と競合しないよう、開発環境の名前で置く）
+    await (await caches.open('vps-dev-oldbuild')).put('/video-prompt-studio/old', new Response('old'));
+    const rs = await navigator.serviceWorker.getRegistrations();
+    await rs.find((r) => r.scope.endsWith('/staging/'))?.unregister();
   });
   await page.reload();
   await page.evaluate(() => navigator.serviceWorker.register('./sw.js', { scope: './' }));
-  await swReady(page);
+  await swReadyAt(page, '/video-prompt-studio/staging/');
   await page.waitForTimeout(500);
   const names = await page.evaluate(async () => (await caches.keys()).sort());
   expect(names).not.toContain('vps-staging-oldbuild');
-  expect(names).toContain('vps-prod-oldbuild'); // 本番の古いキャッシュは本番SWだけが扱う
+  expect(names).toContain('vps-dev-oldbuild'); // 他の環境の古いキャッシュは、その環境のSWだけが扱う
   expect(names).toContain('story-showcase-v1');
-  expect(names.filter((n) => n.startsWith('vps-prod-')).length).toBeGreaterThanOrEqual(2);
+  expect(names.filter((n) => n.startsWith('vps-prod-')).length).toBe(1); // 本番の現行キャッシュは残る
 });
 
 test('一度開いたあとはオフラインでも起動できる（本番）', async ({ page, context }) => {
