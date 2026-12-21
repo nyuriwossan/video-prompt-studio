@@ -46,17 +46,16 @@ export function Start() {
             <br />
             <span className="sub">イラスト1枚を選び、動き・カメラを選ぶだけで、動画生成AIへの指示を作ります。</span>
           </button>
-          <button className="btn entry" disabled aria-describedby="phase2-note">
+          <button className="btn entry" onClick={() => openNew('pv')}>
             <b>B　PV・MVを作る</b>
             <br />
-            <span className="sub">20〜60秒の構成・必要な素材・指示書一式（準備中）</span>
+            <span className="sub">構成プリセットから20〜60秒のカット割りを作り、必要な素材・生成の計画・指示書一式まで作ります。</span>
           </button>
-          <button className="btn entry" disabled aria-describedby="phase2-note">
+          <button className="btn entry" onClick={() => openNew('music')}>
             <b>C　楽曲から映像を設計する</b>
             <br />
-            <span className="sub">波形を見ながらカットを割る（準備中）</span>
+            <span className="sub">楽曲の波形を見ながら区切りを決め、そこでカットを割ります。音楽プロンプト工房のJSONも読めます。</span>
           </button>
-          <small id="phase2-note">B・Cは次の開発段階（Phase 2）で使えるようになります。</small>
         </div>
       </section>
 

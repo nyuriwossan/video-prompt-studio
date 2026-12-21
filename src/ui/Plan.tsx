@@ -1,6 +1,9 @@
-import { useStore, update } from '../store';
+import { useState } from 'react';
+import { useStore, update, setScreen, toast } from '../store';
+import { applyPreset, fitToTotal } from '../engine/compose';
+import { computeTimeline } from '../model/timeline';
 import { resolveAspect } from '../model/timeline';
-import { AutoSelect, TextField, Fold } from './common';
+import { AutoSelect, TextField, Fold, ask } from './common';
 import { ModeASteps } from './App';
 import type { Aspect, SnsId } from '../model/types';
 
@@ -28,7 +31,6 @@ const ASPECTS: { v: Aspect; label: string }[] = [
 
 export function PlanScreen() {
   const p = useStore((s) => s.project)!;
-  const kb = useStore((s) => s.kb)!;
   const expert = useStore((s) => s.settings.uiMode === 'expert');
   const aspect = resolveAspect(p);
   const moods = p.plan.moods.m === 'set' ? (p.plan.moods.v ?? []).join('、') : '';
@@ -61,17 +63,7 @@ export function PlanScreen() {
           onChange={(f) => update((d) => void (d.plan.aspect = f as any))}
           hint={p.mode === 'image' ? 'お任せの場合は開始フレームの画像に最も近い比率になります。' : 'お任せの場合は投稿先から決まります。'}
         />
-        {p.mode !== 'image' && (
-          <label className="field">
-            <span className="lbl">構成プリセット</span>
-            <select disabled>
-              {kb.presets.map((x) => (
-                <option key={x.id}>{x.nameJa}</option>
-              ))}
-            </select>
-            <small>プリセットからのカット作成は Phase 2 で使えるようになります。</small>
-          </label>
-        )}
+        {p.mode !== 'image' && <PresetPicker />}
       </div>
       <div className="card stack">
         <h2>画風と雰囲気</h2>
@@ -115,6 +107,78 @@ export function PlanScreen() {
           </div>
         </Fold>
       )}
+    </div>
+  );
+}
+
+/** 完成尺と構成プリセット（モードB・C）。プリセットの適用は今のカットとテロップを置き換える（元に戻すで戻せる） */
+function PresetPicker() {
+  const p = useStore((s) => s.project)!;
+  const kb = useStore((s) => s.kb)!;
+  const current = p.plan.presetId.m === 'set' ? p.plan.presetId.v : '';
+  const [pick, setPick] = useState(current || kb.presets.find((x) => x.purpose === (p.plan.purpose.m === 'set' ? p.plan.purpose.v : ''))?.id || 'P01');
+  const preset = kb.presets.find((x) => x.id === pick);
+  const total = computeTimeline(p, kb).total;
+  const planned = p.plan.durationSec.m === 'set' ? p.plan.durationSec.v! : null;
+  return (
+    <div className="stack">
+      <label className="field">
+        <span className="lbl">完成尺（秒）</span>
+        <input
+          type="number"
+          min={5}
+          max={180}
+          step={1}
+          value={planned ?? ''}
+          placeholder="例：30"
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            update((d) => void (d.plan.durationSec = Number.isFinite(v) && v >= 1 ? { m: 'set', v: Math.min(600, v) } : { m: 'unset' }), { coalesce: 'planDur' });
+          }}
+        />
+        <small>
+          今のカットの合計：{total}秒
+          {planned !== null && Math.abs(planned - total) > 0.05 && p.cuts.length > 1 && (
+            <>
+              {' '}
+              <button className="btn small" onClick={() => update((d) => fitToTotal(d, kb))}>
+                カットの尺を比例で{planned}秒に揃える
+              </button>
+            </>
+          )}
+        </small>
+      </label>
+      <label className="field">
+        <span className="lbl">構成プリセット</span>
+        <select value={pick} onChange={(e) => setPick(e.target.value)}>
+          {kb.presets.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.nameJa}（{x.cuts.length}カット）
+            </option>
+          ))}
+        </select>
+        {preset && (
+          <small>
+            {preset.aimJa}。{preset.notesJa}
+          </small>
+        )}
+      </label>
+      <div className="row actions">
+        <button
+          className="btn primary"
+          onClick={async () => {
+            if (p.cuts.length > 1 || p.telops.length) {
+              if (!(await ask(`今の${p.cuts.length}カットとテロップを、「${preset?.nameJa}」の構成に置き換えます（「元に戻す」で戻せます）。`, '置き換える'))) return;
+            }
+            update((d) => applyPreset(d, kb, pick));
+            toast(`「${preset?.nameJa}」でカットを作りました。尺は完成尺に比例して合わせています`);
+            setScreen('compose');
+          }}
+        >
+          このプリセットでカットを作る
+        </button>
+        {current && <small>適用中：{kb.presets.find((x) => x.id === current)?.nameJa}</small>}
+      </div>
     </div>
   );
 }

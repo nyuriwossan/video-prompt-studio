@@ -47,7 +47,9 @@ export function assetRoles(p: Project): Map<string, { cutId?: string; role: stri
     add(c.startFrame?.assetId, 'start_frame', c.id);
     add(c.endFrame?.assetId, 'end_frame', c.id);
     for (const r of c.refs) add(r.assetId, r.role, c.id);
+    for (const b of c.beats ?? []) add(b.assetId, 'intermediate', c.id);
   }
+  for (const ch of p.characters) for (const id of ch.refAssetIds ?? []) add(id, 'identity');
   if (p.audio) add(p.audio.assetId, 'bgm');
   for (const a of p.assetRefs) if (a.usage === 'design_only') add(a.id, 'design_only');
   return m;

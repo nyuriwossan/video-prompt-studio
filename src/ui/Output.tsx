@@ -1,7 +1,10 @@
-import { useMemo } from 'react';
-import { useStore, update, setScreen } from '../store';
+import { useMemo, useState } from 'react';
+import { useStore, update, setScreen, openCut } from '../store';
 import { outputCut } from '../engine/output';
 import { checkProject } from '../engine/checks';
+import { computeTimeline } from '../model/timeline';
+import { ProductionPanel } from './Production';
+import { ResultsPanel } from './Results';
 import { BASIS_JA, type Service, type Spec } from '../data/kb';
 import { getAsset } from '../storage/db';
 import { materialPath } from '../storage/archive';
@@ -9,7 +12,7 @@ import { CopyBox, Fold, saveFile } from './common';
 import { IssueList } from './CutEditor';
 import { ModeASteps } from './App';
 
-const MAIN = ['muse', 'pixai', 'pixai_studio', 'generic_en', 'generic_ja'];
+const MAIN = ['muse', 'muse_video_2_api', 'pixai', 'pixai_studio', 'generic_en', 'generic_ja'];
 
 function basisBadge(s?: Spec) {
   if (!s) return null;
@@ -57,19 +60,13 @@ function SpecTable({ s, modelId }: { s: Service; modelId?: string }) {
 export function OutputScreen() {
   const p = useStore((s) => s.project)!;
   const kb = useStore((s) => s.kb)!;
-  const out = useMemo(() => outputCut(p, kb, 0), [p, kb]);
   const issues = useMemo(() => checkProject(p, kb), [p, kb]);
+  const tl = useMemo(() => computeTimeline(p, kb), [p, kb]);
   const svc = kb.serviceById.get(p.output.target)!;
   const others = kb.services.filter((s) => !MAIN.includes(s.id));
-  const cut = p.cuts[0];
-  const accepted = p.output.allowOverLimit.includes(cut.id);
-  const errors = issues.filter((i) => i.level === 'error');
-
-  async function saveFrame(id?: string) {
-    const ref = p.assetRefs.find((a) => a.id === id);
-    const a = id ? await getAsset(id) : undefined;
-    if (ref && a) await saveFile(a.blob, materialPath(ref).replace('materials/', ''));
-  }
+  const multi = p.mode !== 'image';
+  const [open, setOpen] = useState(0);
+  const out0 = useMemo(() => outputCut(p, kb, 0), [p, kb]);
 
   return (
     <div>
@@ -79,7 +76,8 @@ export function OutputScreen() {
         <h2>出力先</h2>
         <div className="chips" role="radiogroup" aria-label="出力先">
           {MAIN.map((id) => {
-            const s = kb.serviceById.get(id)!;
+            const s = kb.serviceById.get(id);
+            if (!s) return null;
             return (
               <button key={id} className="chip" role="radio" aria-checked={p.output.target === id} aria-pressed={p.output.target === id} onClick={() => update((d) => void (d.output.target = id))}>
                 {s.nameJa}
@@ -123,11 +121,11 @@ export function OutputScreen() {
         </Fold>
       </section>
 
-      {out.notices.length > 0 && (
+      {out0.notices.length > 0 && !multi && (
         <section className="card soft">
           <h3>このサービスでの注意</h3>
           <ul style={{ margin: 0, paddingLeft: 18 }}>
-            {out.notices.map((n) => (
+            {out0.notices.map((n) => (
               <li key={n} className="sub">
                 {n}
               </li>
@@ -136,19 +134,71 @@ export function OutputScreen() {
         </section>
       )}
 
-      <IssueList issues={issues} />
+      {!multi ? (
+        <>
+          <IssueList issues={issues} />
+          <CutOutputCard index={0} />
+        </>
+      ) : (
+        <>
+          <section className="card stack">
+            <h2>カットごとのプロンプト</h2>
+            <IssueList issues={issues.filter((i) => !i.cutId)} />
+            {tl.cuts.map((c, i) => (
+              <Fold key={c.id} title={`カット${i + 1}（${c.start}〜${c.end}秒・${c.method === 'video' ? `動画生成${c.unitHead ? '' : '・まとめて'}` : c.method === 'still' ? '静止画演出' : 'タイトルカード'}）${p.cuts[i].label ? `　${p.cuts[i].label}` : ''}`} open={open === i}>
+                {c.method === 'video' ? (
+                  <div onFocus={() => setOpen(i)}>
+                    <IssueList issues={issues.filter((x) => x.cutId === c.id)} />
+                    <CutOutputCard index={i} />
+                  </div>
+                ) : (
+                  <p className="sub">
+                    {c.method === 'still' ? '生成しません。選んだ画像を、編集でゆっくり動かして使います（編集指示書に載ります）。' : '生成しません。背景の画像に、編集でタイトルの文字を載せます（編集指示書に載ります）。'}
+                  </p>
+                )}
+              </Fold>
+            ))}
+          </section>
+          <ProductionPanel />
+          <ResultsPanel />
+        </>
+      )}
+      {!multi && <ResultsPanel />}
+      <p className="sub">
+        出力は外部の生成AIの結果を保証するものではありません。初めは短い尺・低コストの設定で1本だけ試し、結果を見てから広げてください。
+      </p>
+    </div>
+  );
+}
 
+function CutOutputCard({ index }: { index: number }) {
+  const p = useStore((s) => s.project)!;
+  const kb = useStore((s) => s.kb)!;
+  const out = useMemo(() => outputCut(p, kb, index), [p, kb, index]);
+  const svc = kb.serviceById.get(p.output.target)!;
+  const cut = p.cuts[index];
+  const accepted = p.output.allowOverLimit.includes(cut.id);
+  const multi = p.mode !== 'image';
+
+  async function saveFrame(id?: string) {
+    const ref = p.assetRefs.find((a) => a.id === id);
+    const a = id ? await getAsset(id) : undefined;
+    if (ref && a) await saveFile(a.blob, materialPath(ref).replace('materials/', ''));
+  }
+
+  return (
+    <>
       {out.overLimit && !accepted && (
         <div className="issue error" role="alert">
           <b>文字数の上限（{out.limit?.toLocaleString()}文字）を超えています</b>（現在 {out.length.toLocaleString()}文字）。固定した要素と主な動きだけで上限を超えるため、自動では何も削っていません。次のどれかを選んでください。
           <div className="row" style={{ marginTop: 6 }}>
-            <button className="btn small" onClick={() => setScreen('cut')}>
+            <button className="btn small" onClick={() => (multi ? openCut(index) : setScreen('cut'))}>
               他の要素を手で削る
             </button>
             <button className="btn small" onClick={() => setScreen('assets')}>
               固定要素の文言を短くする
             </button>
-            <button className="btn small" onClick={() => setScreen('cut')}>
+            <button className="btn small" onClick={() => (multi ? setScreen('compose') : setScreen('cut'))}>
               カットを分ける（尺を短くする）
             </button>
             <button className="btn small" onClick={() => update((d) => void d.output.allowOverLimit.push(cut.id))}>
@@ -157,8 +207,16 @@ export function OutputScreen() {
           </div>
         </div>
       )}
-
-      <section className="card">
+      {multi && out.notices.length > 0 && (
+        <ul style={{ margin: '0 0 8px', paddingLeft: 18 }}>
+          {out.notices.map((n) => (
+            <li key={n} className="sub">
+              {n}
+            </li>
+          ))}
+        </ul>
+      )}
+      <section className={multi ? '' : 'card'}>
         <div className="row" style={{ marginBottom: 8 }}>
           <h2 className="grow" style={{ margin: 0 }}>
             {svc.nameJa}向け
@@ -169,7 +227,7 @@ export function OutputScreen() {
             </span>
           )}
         </div>
-        {errors.length > 0 && <p className="sub">エラーがあります。このまま使うと意図どおりにならない可能性があります。</p>}
+        {out.issues.some((i) => i.level === 'error') && <p className="sub">エラーがあります。このまま使うと意図どおりにならない可能性があります。</p>}
         {out.sections.map((s) => (
           <CopyBox key={s.id} label={s.label} text={s.text} copy={s.copy} />
         ))}
@@ -199,9 +257,6 @@ export function OutputScreen() {
           </div>
         )}
       </section>
-      <p className="sub">
-        出力は外部の生成AIの結果を保証するものではありません。初めは短い尺・低コストの設定で1本だけ試し、結果を見てから広げてください。
-      </p>
-    </div>
+    </>
   );
 }

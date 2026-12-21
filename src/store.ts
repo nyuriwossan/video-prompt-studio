@@ -6,7 +6,7 @@ import type { Mode, Project } from './model/types';
 import { createProject } from './model/defaults';
 import { putProject, getProject, listProjects, deleteProject, lsGet, lsSet, lsDel, RevisionConflict, probeWritable, type ProjectMeta } from './storage/db';
 
-export type Screen = 'start' | 'plan' | 'assets' | 'cut' | 'output' | 'more';
+export type Screen = 'start' | 'plan' | 'assets' | 'compose' | 'cut' | 'output' | 'more';
 export type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict' | 'memory';
 export interface Settings {
   hand: 'right' | 'left';
@@ -17,6 +17,8 @@ interface State {
   kb: KB | null;
   project: Project | null;
   screen: Screen;
+  /** カット編集で開いているカットの番号 */
+  cutIndex: number;
   settings: Settings;
   save: SaveState;
   saveError?: string;
@@ -42,6 +44,7 @@ let state: State = {
   kb: null,
   project: null,
   screen: 'start',
+  cutIndex: 0,
   settings: loadSettings(),
   save: 'saved',
   list: [],
@@ -206,6 +209,12 @@ export function setScreen(screen: Screen) {
   setState({ screen });
   window.scrollTo?.(0, 0);
 }
+/** カット編集を開く */
+export function openCut(index: number) {
+  const n = state.project?.cuts.length ?? 1;
+  setState({ cutIndex: Math.max(0, Math.min(n - 1, index)), screen: 'cut' });
+  window.scrollTo?.(0, 0);
+}
 export function saveSettings(patch: Partial<Settings>) {
   const s = { ...state.settings, ...patch };
   lsSet('settings', JSON.stringify(s));
@@ -253,7 +262,7 @@ export async function openNew(mode: Mode) {
   const p = createProject(mode, mode === 'image' ? '画像から動画' : mode === 'pv' ? 'PV・MV' : '楽曲から映像');
   baseRevision = -1;
   lastCoalesce = null;
-  setState({ project: p, past: [], future: [], save: 'pending', screen: mode === 'image' ? 'assets' : 'plan' });
+  setState({ project: p, past: [], future: [], save: 'pending', cutIndex: 0, screen: mode === 'image' ? 'assets' : mode === 'music' ? 'assets' : 'plan' });
   lsSet('lastProject', p.id);
   scheduleSave();
 }
@@ -279,7 +288,7 @@ export async function openProject(id: string) {
   }
   baseRevision = p.revision;
   lastCoalesce = null;
-  setState({ project: p, past: [], future: [], save: 'saved', saveError: undefined, screen: p.mode === 'image' ? 'cut' : 'plan' });
+  setState({ project: p, past: [], future: [], save: 'saved', saveError: undefined, cutIndex: 0, screen: p.mode === 'image' ? 'cut' : 'compose' });
   lsSet('lastProject', p.id);
   if (restored) {
     logSave('restore', `「${p.name}」の保存しきれていなかった変更を控えから復元しました`);
@@ -304,7 +313,7 @@ export async function removeProject(id: string) {
 /** 読み込み・複製で保存済みのプロジェクトを開く */
 export function adoptSavedProject(p: Project) {
   baseRevision = p.revision;
-  setState({ project: p, past: [], future: [], save: 'saved', screen: p.mode === 'image' ? 'cut' : 'plan' });
+  setState({ project: p, past: [], future: [], save: 'saved', cutIndex: 0, screen: p.mode === 'image' ? 'cut' : 'compose' });
   refreshList();
 }
 

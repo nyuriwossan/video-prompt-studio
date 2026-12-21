@@ -1,3 +1,4 @@
+import { ResultImportButton } from './Results';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, update, toast, saveSettings, openProject, removeProject, adoptSavedProject, flushSave, refreshList, closeProject, saveLog } from '../store';
 import { getProject, putProject, cleanupAssets, ownUsage, getAsset } from '../storage/db';
@@ -116,6 +117,10 @@ export function MoreScreen() {
             <button className="btn small" onClick={() => saveFile(new Blob([exportProjectJSON(p)], { type: 'application/json' }), zipFileName(p, 'project').replace(/\.zip$/, '.json'))}>
               ファイルとして保存
             </button>
+          </Fold>
+          <Fold title="制作結果のJSONを読み込む">
+            <p className="sub">制作担当（Muse など）から返ってきた結果の記録（制作指示書の末尾の形式）を、カットの記録に追加します。</p>
+            <ResultImportButton />
           </Fold>
           <button className="btn" onClick={() => closeProject()}>
             スタート画面に戻る

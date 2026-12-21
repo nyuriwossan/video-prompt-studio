@@ -5,6 +5,7 @@ const field = <T extends z.ZodTypeAny>(v: T) =>
   z.object({ m: z.enum(['auto', 'unset', 'none', 'set']), v: v.optional(), off: z.boolean().optional() });
 
 const id = z.string().min(1).max(80);
+const num = z.number().finite();
 const shot = z.enum(['wide', 'full', 'upper', 'closeup', 'detail']);
 const materialType = z.enum([
   'base', 'three_view', 'front', 'side', 'back', 'full_body', 'upper_body', 'face', 'expression', 'pose', 'costume',
@@ -32,8 +33,9 @@ const result = z.object({
   fileName: z.string().max(300).optional(),
   note: z.string().max(5000).optional(),
   source: z.enum(['manual', 'import']),
+  generated: z.object({ width: z.number().int().positive().optional(), height: z.number().int().positive().optional(), fps: num.positive().max(240).optional() }).optional(),
+  delivered: z.object({ width: z.number().int().positive().optional(), height: z.number().int().positive().optional(), fps: num.positive().max(240).optional(), upscaled: z.boolean().optional(), upscaleMethod: z.string().max(200).optional() }).optional(),
 });
-const num = z.number().finite();
 
 export const cutSchema = z.object({
   id,
@@ -59,7 +61,7 @@ export const cutSchema = z.object({
   camera: field(z.string().max(60)),
   directions: field(z.array(z.string().max(60)).max(20)),
   speed: field(z.enum(['slow', 'normal', 'fast'])),
-  beats: z.array(z.object({ from: num, to: num, textJa: z.string().max(2000), textEn: z.string().max(2000).optional() })).max(50).optional(),
+  beats: z.array(z.object({ from: num, to: num, textJa: z.string().max(2000), textEn: z.string().max(2000).optional(), assetId: id.optional() })).max(50).optional(),
   avoid: z.array(z.string().max(500)).max(50),
   freeJa: z.string().max(5000).optional(),
   freeEn: z.string().max(5000).optional(),
@@ -99,6 +101,7 @@ export const projectSchema = z.object({
     mustKeep: z.array(z.object({ text: z.string().max(300), locked: z.boolean() })).max(50),
     allowedChanges: field(z.array(z.string().max(200)).max(30)),
     regenConditions: field(z.array(z.string().max(200)).max(30)),
+    refAssetIds: z.array(id).max(20).optional(),
   })).max(20),
   assetRefs: z.array(z.object({
     id,
@@ -145,13 +148,30 @@ export const projectSchema = z.object({
     offsetPct: num.min(-50).max(50),
     styleId: field(z.enum(['standard', 'band', 'title', 'subtle'])),
   })).max(200),
-  materialPlan: z.array(z.any()).max(1000),
+  materialPlan: z.array(z.object({
+    id,
+    scope: z.enum(['shared', 'cut']),
+    type: materialType,
+    characterId: id.optional(),
+    attrs,
+    cutId: id.optional(),
+    role: z.enum(['start_frame', 'end_frame', 'still_image', 'title_background', 'storyboard']).optional(),
+    priority: z.enum(['required', 'recommended', 'optional']),
+    reasonJa: z.string().max(2000),
+    compositionJa: z.string().max(2000),
+    cutIds: z.array(id).max(200),
+    ruleIds: z.array(z.string().max(20)).max(20),
+    status: z.enum(['suggested', 'have', 'make', 'skip']),
+    assetId: id.optional(),
+    manual: z.boolean().optional(),
+  })).max(1000),
   production: z.object({ trialCutIds: field(z.array(id).max(50)) }),
   output: z.object({
     target: z.string().max(40),
     pixaiModel: z.string().max(40).optional(),
     museEnglishReference: z.boolean(),
     allowOverLimit: z.array(id).max(200),
+    zip: z.object({ includeAudio: z.boolean(), onlyUsed: z.boolean() }).optional(),
   }),
   consult: z.object({ scope: z.enum(['strict', 'adjust', 'bold']), purposes: z.array(z.string().max(60)).max(30), extraJa: z.string().max(5000).optional() }),
   acks: z.array(z.string().max(120)).max(500),

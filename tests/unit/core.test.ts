@@ -24,10 +24,10 @@ function project(target = 'muse', D = 4): Project {
 }
 
 describe('データ', () => {
-  it('辞書61項目・プリセット12・サービス15が読める', () => {
+  it('辞書61項目・プリセット12・サービス16が読める', () => {
     expect(kb.dict.length).toBe(61);
     expect(kb.presets.length).toBe(12);
-    expect(kb.services.length).toBe(15);
+    expect(kb.services.length).toBe(16);
   });
   it('英文の主語を差し込める（she 固定が残らない）', () => {
     const t = kb.byId.get('turn_around')!.en;

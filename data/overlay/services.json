@@ -720,6 +720,159 @@
    }
   },
   {
+   "id": "muse_video_2_api",
+   "nameJa": "Muse Video 2（API）",
+   "kind": "service",
+   "format": "muse_api_en",
+   "priority": false,
+   "model": "muse-video-2.0",
+   "researchDate": "2026-12-21",
+   "basisNoteJa": "Meta Model API のモデル。Museアプリ（「Muse」）とは別のプロファイル。仕様値の多くはAPI提供元の資料（第三者）で一致した値で、Metaの仕様書本文では未確認。工房はAPIを呼ばず、プロンプトと仕様の表示だけに使う（v0.2.2）",
+   "duration": {
+    "value": {
+     "min": 4,
+     "max": 30,
+     "step": 1
+    },
+    "basis": "third_party",
+    "checkedAt": "2026-12-21",
+    "noteJa": "整数秒。既定値は提供元により5秒など。公式ガイドは約10秒を品質と指示追従の最適点として推奨",
+    "sources": [
+     "https://www.krea.ai/app/api/models/video/meta/muse-video-2/llms.txt",
+     "https://poyo.ai/hub/muse-video-2-api",
+     "https://vercel.com/ai-gateway/models/meta/muse-video-2.0"
+    ]
+   },
+   "aspects": {
+    "value": [
+     "16:9",
+     "9:16",
+     "4:3",
+     "3:4",
+     "1:1",
+     "21:9"
+    ],
+    "basis": "third_party",
+    "checkedAt": "2026-12-21",
+    "sources": [
+     "https://www.krea.ai/app/api/models/video/meta/muse-video-2/llms.txt",
+     "https://poyo.ai/hub/muse-video-2-api"
+    ]
+   },
+   "resolution": {
+    "value": "720p（16:9は1280×720、9:16は720×1280）",
+    "basis": "third_party",
+    "checkedAt": "2026-12-21",
+    "sources": [
+     "https://poyo.ai/hub/muse-video-2-api"
+    ]
+   },
+   "fps": {
+    "value": 24,
+    "basis": "official_snippet",
+    "checkedAt": "2026-12-21",
+    "noteJa": "公式ガイドが結合時の条件として「24 fps, the output size」と記載（間接）。形式はH.264＋AAC（API提供元）",
+    "sources": [
+     "https://dev.meta.ai/docs/skills/muse-video-2-guide.md",
+     "https://poyo.ai/hub/muse-video-2-api"
+    ]
+   },
+   "startFrame": {
+    "value": true,
+    "basis": "third_party",
+    "checkedAt": "2026-12-21",
+    "noteJa": "開始フレームと参照画像の併用は提供元で記述が食い違う（Krea：可、PoYo：排他）",
+    "sources": [
+     "https://www.krea.ai/app/api/models/video/meta/muse-video-2/llms.txt",
+     "https://poyo.ai/hub/muse-video-2-api"
+    ]
+   },
+   "endFrame": {
+    "value": null,
+    "basis": "unknown",
+    "checkedAt": "2026-12-21",
+    "noteJa": "終了フレーム専用の入力は未確認。公式ガイドは参照画像を「最後のフレーム」として役割を書く方法を推奨"
+   },
+   "refImages": {
+    "value": {
+     "max": 20,
+     "syntax": "@Image{n}"
+    },
+    "basis": "official",
+    "checkedAt": "2026-12-21",
+    "noteJa": "キャラシートとキーフレームも数に入る。細部が大事なら約10体以下が目安（公式推奨）。タグは種類ごとに添付順で1から、大文字小文字を区別",
+    "sources": [
+     "https://dev.meta.ai/docs/skills/muse-video-2-guide.md"
+    ]
+   },
+   "negativeField": {
+    "value": false,
+    "basis": "third_party",
+    "checkedAt": "2026-12-21",
+    "noteJa": "公式ガイドは肯定形で書くことを推奨。不要なものを名指しすると出現しやすい",
+    "sources": [
+     "https://dev.meta.ai/docs/skills/muse-video-2-guide.md",
+     "https://www.krea.ai/app/api/models/video/meta/muse-video-2/llms.txt"
+    ]
+   },
+   "timeSegments": {
+    "value": {
+     "syntax": "around {t} seconds"
+    },
+    "basis": "official_snippet",
+    "checkedAt": "2026-12-21",
+    "noteJa": "中間状態に目標時刻を割り当てる書き方が公式ガイドの推奨。時刻は目安で厳密な制約ではない",
+    "sources": [
+     "https://dev.meta.ai/docs/skills/muse-video-2-guide.md"
+    ]
+   },
+   "promptLimit": {
+    "value": null,
+    "basis": "unknown",
+    "checkedAt": "2026-12-21",
+    "noteJa": "Krea経由は9,964文字。Meta本体の上限は未確認"
+   },
+   "audio": {
+    "value": {
+     "generatedAudio": true
+    },
+    "basis": "official_snippet",
+    "checkedAt": "2026-12-21",
+    "noteJa": "台詞がなくても喋ることがある。無音は \"no speech\"・\"no music\"、確実な無音は編集で音声を差し替え（公式推奨）",
+    "sources": [
+     "https://dev.meta.ai/docs/skills/muse-video-2-guide.md"
+    ]
+   },
+   "costs": [],
+   "costNoteJa": "秒単位の課金（提供元により料金が違うため、工房は値を持たない）",
+   "limits": {
+    "videoClipsPerRequest": {
+     "value": null,
+     "basis": "unknown",
+     "checkedAt": "2026-12-21"
+    },
+    "imagesPerRequest": {
+     "value": null,
+     "basis": "unknown",
+     "checkedAt": "2026-12-21"
+    },
+    "referenceFilesMax": {
+     "value": 20,
+     "basis": "official",
+     "checkedAt": "2026-12-21",
+     "noteJa": "参照画像の上限",
+     "sources": [
+      "https://dev.meta.ai/docs/skills/muse-video-2-guide.md"
+     ]
+    }
+   },
+   "noticesJa": [
+    "Museアプリ（「Muse」）の仕様とは同じとは限らない。アプリの実践では910×512・30fpsで納品された（FT-01〜03）",
+    "約10秒が品質と指示追従の最適点（公式推奨）。動きの節目が多いときは約10秒単位に分ける",
+    "工房はAPIを呼ばない。プロンプトを作るだけ"
+   ]
+  },
+  {
    "id": "kling",
    "nameJa": "Kling",
    "kind": "service",

@@ -6,6 +6,8 @@ import { computeTimeline, resolveAspect, durationSpecFor, type TimelineCut, type
 import { isSet, valueOr } from '../model/defaults';
 import { buildElements, fitElements, afterChecks, cutContext, type El } from './elements';
 import { materialPath } from '../storage/archive';
+import { effectiveRefs, unitsOf, ATTACH_ROLE_JA } from './refs';
+import { unitPrompt } from './production';
 import { APP_VERSION } from '../env';
 
 export interface OutSection {
@@ -124,6 +126,7 @@ export function outputCut(p: Project, kb: KB, index: number): CutOutput {
     };
   }
   if (target === 'pixai') return pixai(p, kb, rc, els, checks, base, svc);
+  if (target === 'muse_api_en' && rc.method === 'video') return museApi(p, kb, rc, base, svc);
   // 汎用英語（他のサービスもこの書式＋制約の注意）
   const limit = limitOf(svc);
   const fit = fitFor(els, limit);
@@ -144,13 +147,39 @@ export function outputCut(p: Project, kb: KB, index: number): CutOutput {
   };
 }
 
+/** Muse Video 2（API）：英語プロンプト＋添付順の @Image タグ。まとめて生成するカットは単位ごとに1本 */
+function museApi(p: Project, kb: KB, rc: TimelineCut, base: any, svc?: Service): CutOutput {
+  const units = unitsOf(p, kb);
+  const k = units.findIndex((u) => u.some((c) => c.id === rc.id));
+  const up = unitPrompt(p, kb, units[k], k + 1);
+  const limit = limitOf(svc);
+  const attach = up.attachments.map((a) => `${a.tag}：${ATTACH_ROLE_JA[a.role]}${a.atSec !== undefined && a.role === 'intermediate' ? `（約${a.atSec}秒）` : ''} → ${materialPath(a.asset).replace('materials/', '')}`);
+  const notices = commonNotices(svc);
+  if (up.cuts.length > 1) notices.unshift(`このカットは、カット${up.cuts.map((c) => c.index + 1).join('・')}とまとめて1回で生成します（${up.G}秒）。下のプロンプトはまとめた単位の分です。`);
+  return {
+    ...base,
+    sections: [
+      { id: 'prompt', label: '英語プロンプト', text: up.en, copy: true },
+      { id: 'ja', label: '日本語の意味', text: up.ja, copy: false },
+      { id: 'attach', label: '添付する素材（この順に添付。番号が @Image の番号です）', text: attach.length ? attach.join('\n') : '（添付なし）', copy: true },
+      { id: 'settings', label: '設定メモ', text: settingsMemo(p, rc, kb).join('\n'), copy: true },
+      ...(up.checks.length ? [{ id: 'checks', label: '生成後の確認項目（本文には入れていない）', text: up.checks.map((c) => '・' + c).join('\n'), copy: true }] : []),
+    ],
+    log: [],
+    notices,
+    overLimit: limit !== null && up.en.length > limit,
+    length: up.en.length,
+    limit,
+  };
+}
+
 function pixai(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: string[], base: any, svc?: Service): CutOutput {
   const c = p.cuts[rc.index];
   const ctx = cutContext(p, kb, rc.index);
   const refLines: string[] = [];
   const hasStart = !!c.startFrame?.assetId;
   const hasEnd = !!c.endFrame?.assetId;
-  const extra = c.refs.filter((r) => r.assetId !== c.startFrame?.assetId);
+  const extra = effectiveRefs(p, rc.index);
   const roleEn: Record<string, string> = { identity: 'character reference', outfit: 'outfit reference', background: 'background reference', style: 'art style reference', expression: 'expression reference' };
   if (extra.length) {
     // マルチリファレンス：@image1 から順に役割を明記
@@ -205,7 +234,7 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
   const ef = frameName(p, c.endFrame?.assetId);
   if (sf) files.push(`・${sf}：開始フレーム（start_frame）。このカットの1コマ目の構図・画風・光`);
   if (ef) files.push(`・${ef}：終了フレーム（end_frame）。このカットの最後の状態`);
-  for (const r of c.refs) {
+  for (const r of effectiveRefs(p, rc.index)) {
     const n = frameName(p, r.assetId);
     if (!n || n === sf || n === ef) continue;
     const a = p.assetRefs.find((x) => x.id === r.assetId);

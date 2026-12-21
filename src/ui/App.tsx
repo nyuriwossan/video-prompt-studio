@@ -5,14 +5,23 @@ import { Start } from './Start';
 import { PlanScreen } from './Plan';
 import { AssetsScreen } from './Assets';
 import { CutScreen } from './CutEditor';
+import { ComposeScreen } from './Compose';
 import { OutputScreen } from './Output';
 import { MoreScreen } from './More';
 import { setAskHook, Dialog } from './common';
 
-const TABS: { id: Screen; label: string; ico: string }[] = [
+const TABS_A: { id: Screen; label: string; ico: string }[] = [
   { id: 'plan', label: '企画', ico: '◎' },
   { id: 'assets', label: '素材', ico: '▣' },
   { id: 'cut', label: 'カット', ico: '▶' },
+  { id: 'output', label: '出力', ico: '⇪' },
+  { id: 'more', label: 'その他', ico: '≡' },
+];
+/** モードB・C：カット編集は構成から開く */
+const TABS_BC: { id: Screen; label: string; ico: string }[] = [
+  { id: 'plan', label: '企画', ico: '◎' },
+  { id: 'assets', label: '素材', ico: '▣' },
+  { id: 'compose', label: '構成', ico: '▤' },
   { id: 'output', label: '出力', ico: '⇪' },
   { id: 'more', label: 'その他', ico: '≡' },
 ];
@@ -41,6 +50,8 @@ export function App() {
     <PlanScreen />
   ) : screen === 'assets' ? (
     <AssetsScreen />
+  ) : screen === 'compose' ? (
+    <ComposeScreen />
   ) : screen === 'cut' ? (
     <CutScreen />
   ) : screen === 'output' ? (
@@ -106,8 +117,8 @@ export function App() {
       <main className="wrap">{body}</main>
       {project && (
         <nav className="tabs" aria-label="画面の切り替え">
-          {TABS.map((t) => (
-            <button key={t.id} className="tab" aria-current={screen === t.id ? 'page' : undefined} onClick={() => setScreen(t.id)}>
+          {(project.mode === 'image' ? TABS_A : TABS_BC).map((t) => (
+            <button key={t.id} className="tab" aria-current={screen === t.id || (t.id === 'compose' && screen === 'cut') ? 'page' : undefined} onClick={() => setScreen(t.id)}>
               <span className="ico" aria-hidden="true">
                 {t.ico}
               </span>

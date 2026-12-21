@@ -55,6 +55,11 @@ export interface Character {
   mustKeep: KeepItem[];
   allowedChanges: Field<string[]>;
   regenConditions: Field<string[]>;
+  /**
+   * 外見の参照資料（三面図・設定画など）。このキャラが登場するすべてのカット（生成単位）に引き継いで添付する（v0.2.2）。
+   * カット単位の refs と合わせて使う。
+   */
+  refAssetIds?: string[];
 }
 
 export interface AssetAttrs {
@@ -95,6 +100,13 @@ export interface CutRef {
   characterId?: string;
 }
 
+/** 実測した解像度とfps（v0.2.2：生成・納品を区別して記録する） */
+export interface MeasuredVideo {
+  width?: number;
+  height?: number;
+  fps?: number;
+}
+
 export interface ResultLog {
   at: string;
   serviceId: string;
@@ -108,6 +120,10 @@ export interface ResultLog {
   fileName?: string;
   note?: string;
   source: 'manual' | 'import';
+  /** 生成クリップ（中間素材）の実測値 */
+  generated?: MeasuredVideo;
+  /** 納品物の値。upscaled=true はネイティブ生成ではなく拡大したもの */
+  delivered?: MeasuredVideo & { upscaled?: boolean; upscaleMethod?: string };
 }
 
 export interface Cut {
@@ -138,7 +154,8 @@ export interface Cut {
   camera: Field<string>;
   directions: Field<string[]>;
   speed: Field<'slow' | 'normal' | 'fast'>;
-  beats?: { from: number; to: number; textJa: string; textEn?: string }[];
+  /** 時間の区切り。assetId があれば中間フレーム（その時刻の目標の状態）として扱う（v0.2.2） */
+  beats?: { from: number; to: number; textJa: string; textEn?: string; assetId?: string }[];
   avoid: string[];
   freeJa?: string;
   freeEn?: string;
@@ -149,6 +166,10 @@ export interface Cut {
 export interface Telop {
   id: string;
   text: string;
+  /**
+   * 表示区間。anchorCutId がなければ完成映像上の絶対秒。
+   * anchorCutId があれば、そのカットの開始からの相対秒（カットが動くと一緒に動く）。絶対秒は computeTimeline() が出す。
+   */
   startSec: number;
   endSec: number;
   anchorCutId?: string;
@@ -209,6 +230,13 @@ export interface MaterialItem {
   manual?: boolean;
 }
 
+export interface ZipSettings {
+  /** 楽曲を含める */
+  includeAudio: boolean;
+  /** カットで使う素材だけを含める */
+  onlyUsed: boolean;
+}
+
 export interface OutputSettings {
   /** 出力先（generic_en / generic_ja / pixai / pixai_studio / muse / その他のサービスID） */
   target: ServiceId;
@@ -217,6 +245,7 @@ export interface OutputSettings {
   museEnglishReference: boolean;
   /** 利用者が上限超過のまま出力することを選んだカット */
   allowOverLimit: string[];
+  zip?: ZipSettings;
 }
 
 export interface ConsultSettings {

@@ -59,7 +59,7 @@ test('モードA：画像→動き→Muse指示書→再読み込みで復元→
   await shot(page, '03-cut');
 
   await tab(page, '出力');
-  await page.getByRole('radio', { name: 'Muse' }).click();
+  await page.getByRole('radio', { name: /^Muse（/ }).click();
   const brief = page.locator('.out').first();
   await expect(brief).toContainText('ユリ');
   const all = (await page.locator('.out').allTextContents()).join('\n');
@@ -188,7 +188,7 @@ test('画像2枚（単独イラスト＋リファレンスシート）→ Muse�
   await tab(page, 'カット');
   await page.getByRole('group', { name: 'おすすめの演出' }).getByRole('button', { name: '静かな佇まい' }).click();
   await tab(page, '出力');
-  await page.getByRole('radio', { name: /^Muse/ }).click();
+  await page.getByRole('radio', { name: /^Muse（/ }).click();
   const brief = (await page.locator('.out').first().textContent()) ?? '';
   expect(brief).toMatch(/still__\w+\.png：開始フレーム/);
   expect(brief).toMatch(/wide__\w+\.png：外見の参照資料（対象：セオドア）/);
@@ -244,7 +244,7 @@ test('Muse指示書の日本語で主語が重ならない（視線移動）', a
   await page.getByRole('button', { name: /固定カメラ/ }).first().click();
   await page.getByRole('group', { name: '避けたいこと' }).getByRole('button', { name: 'カメラが動く' }).click();
   await tab(page, '出力');
-  await page.getByRole('radio', { name: /^Muse/ }).click();
+  await page.getByRole('radio', { name: /^Muse（/ }).click();
   const brief = (await page.locator('.out').first().textContent()) ?? '';
   expect(brief).toMatch(/セオドアの視線が窓からカメラへ移る/);
   expect(brief).not.toMatch(/セオドアが視線が/);

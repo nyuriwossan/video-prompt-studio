@@ -31,6 +31,11 @@ export interface ResolvedCut {
   fallback: 'still' | 'drop' | 'none';
   genAudio: 'remove' | 'use' | 'replace';
   auto: Record<string, boolean>;
+  /** まとめて生成する単位のID（1カットだけなら自分のID）と、その単位の先頭か */
+  unitId: string;
+  unitHead: boolean;
+  /** 単位内のカット数と、単位の完成尺の合計 */
+  unitSize: number;
 }
 
 /** 出力先のサービスと、そのサービスで尺を決めるモデル */
@@ -134,7 +139,7 @@ export function defaultGenSec(D: number, p: Project, kb: KB): { G: number; issue
 
 const OVERLAPPING: TransitionKind[] = ['dissolve'];
 
-export function resolveCut(c: Cut, index: number, p: Project, kb: KB): { r: ResolvedCut; issues: Issue[] } {
+export function resolveCut(c: Cut, index: number, p: Project, kb: KB, unit?: { head: boolean; id: string; size: number; D: number }): { r: ResolvedCut; issues: Issue[] } {
   const issues: Issue[] = [];
   const method = methodOf(c, p, kb);
   const D = ms(c.durationSec);
@@ -155,26 +160,31 @@ export function resolveCut(c: Cut, index: number, p: Project, kb: KB): { r: Reso
     genAudio: !isSet(c.genAudio),
     fallback: !isSet(c.fallback),
   };
-  if (method === 'video') {
+  // まとめて生成する単位の2つ目以降は、先頭のカットの生成尺を共有する（computeTimeline で割り当てる）
+  const member = !!unit && !unit.head;
+  const unitD = unit ? unit.D : D;
+  if (method === 'video' && !member) {
     if (isSet(c.genSec)) G = ms(c.genSec.v);
     else {
-      const d = defaultGenSec(D, p, kb);
+      const d = defaultGenSec(unitD, p, kb);
       G = d.G;
       for (const i of d.issues) issues.push({ ...i, cutId: c.id });
     }
     const hasStart = !!(c.startFrame?.assetId || c.startFrame?.materialId);
     const hasEnd = !!(c.endFrame?.assetId || c.endFrame?.materialId);
     if (isSet(c.useIn)) useIn = ms(c.useIn.v);
-    else useIn = hasEnd && !hasStart ? ms(G - D) : 0;
-    if (G + 1e-9 < D) {
+    else useIn = hasEnd && !hasStart && !unit ? ms(G - D) : 0;
+    if (G + 1e-9 < unitD) {
       issues.push({
         level: 'error',
         code: 'GEN_SHORTER_THAN_CUT',
         cutId: c.id,
-        msg: `生成尺（${G}秒）が完成尺（${D}秒）より短く、カットの尺を満たせません。`,
-        options: [`生成尺を${D}秒以上にする`, `完成尺を${G}秒以下にする`],
+        msg: unit
+          ? `生成尺（${G}秒）が、まとめて生成するカット${unit.size}つの完成尺の合計（${ms(unitD)}秒）より短く、尺を満たせません。`
+          : `生成尺（${G}秒）が完成尺（${D}秒）より短く、カットの尺を満たせません。`,
+        options: unit ? [`生成尺を${ms(unitD)}秒以上にする`, 'まとめて生成するカットを減らす'] : [`生成尺を${D}秒以上にする`, `完成尺を${G}秒以下にする`],
       });
-    } else if (useIn + D > G + 1e-9) {
+    } else if (!unit && useIn + D > G + 1e-9) {
       issues.push({
         level: 'error',
         code: 'USE_RANGE_OVER',
@@ -184,7 +194,7 @@ export function resolveCut(c: Cut, index: number, p: Project, kb: KB): { r: Reso
       });
     }
     // v0.2.1 補足2：開始・終了の両方を指定し、G≠D なら片方が採用区間から外れる
-    if (hasStart && hasEnd && G - D > 1e-9) {
+    if (!unit && hasStart && hasEnd && G - D > 1e-9) {
       const lost = useIn > 1e-9 && useIn + D < G - 1e-9 ? '開始と終了の両方' : useIn > 1e-9 ? '開始フレーム' : '終了フレーム';
       const sameAvailable = canGenerateExactly(D, p, kb);
       issues.push({
@@ -215,6 +225,9 @@ export function resolveCut(c: Cut, index: number, p: Project, kb: KB): { r: Reso
     fallback: valueOr(c.fallback, 'still'),
     genAudio: valueOr(c.genAudio, 'remove'),
     auto,
+    unitId: unit?.id ?? c.id,
+    unitHead: !member,
+    unitSize: unit?.size ?? 1,
   };
   return { r, issues };
 }
@@ -242,17 +255,68 @@ export interface TimelineCut extends ResolvedCut {
 export interface Timeline {
   cuts: TimelineCut[];
   total: number;
+  /** テロップの絶対秒（p.telops と同じ順） */
+  telops: { id: string; start: number; end: number }[];
+  /** 生成単位の数（動画生成の回数の目安） */
+  genCount: number;
   bgm?: { at: number; from: number; len: number };
   issues: Issue[];
+}
+
+/**
+ * まとめて生成する単位を求める。genUnitId が同じで、隣り合っていて、制作方式が動画生成のカットを1単位にする。
+ * 1カットだけの単位は返さない（単独の生成として扱う）。
+ */
+export function genUnits(p: Project, kb: KB): Map<string, { head: boolean; id: string; size: number; D: number }> {
+  const out = new Map<string, { head: boolean; id: string; size: number; D: number }>();
+  let i = 0;
+  while (i < p.cuts.length) {
+    const c = p.cuts[i];
+    const gid = c.genUnitId;
+    if (!gid || methodOf(c, p, kb) !== 'video') {
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    while (j < p.cuts.length && p.cuts[j].genUnitId === gid && methodOf(p.cuts[j], p, kb) === 'video') j++;
+    const group = p.cuts.slice(i, j);
+    if (group.length > 1) {
+      const D = ms(group.reduce((a, x) => a + x.durationSec, 0));
+      group.forEach((x, k) => out.set(x.id, { head: k === 0, id: gid, size: group.length, D }));
+    }
+    i = j;
+  }
+  return out;
+}
+
+function groupBy(cuts: TimelineCut[]): Map<string, TimelineCut[]> {
+  const m = new Map<string, TimelineCut[]>();
+  for (const c of cuts) {
+    const arr = m.get(c.unitId) ?? [];
+    arr.push(c);
+    m.set(c.unitId, arr);
+  }
+  return m;
+}
+
+/** テロップの完成映像上の絶対秒。カットに付けたテロップはそのカットの開始からの相対秒 */
+export function telopTimes(p: Project, cuts: TimelineCut[]): { id: string; start: number; end: number }[] {
+  return p.telops.map((t) => {
+    const c = t.anchorCutId ? cuts.find((x) => x.id === t.anchorCutId) : undefined;
+    const base = c ? c.start : 0;
+    return { id: t.id, start: ms(base + t.startSec), end: ms(base + t.endSec) };
+  });
 }
 
 /** 時刻を計算する唯一の関数 */
 export function computeTimeline(p: Project, kb: KB): Timeline {
   const issues: Issue[] = [];
   const cuts: TimelineCut[] = [];
+  const units = genUnits(p, kb);
   let t = 0;
   p.cuts.forEach((c, i) => {
-    const { r, issues: is } = resolveCut(c, i, p, kb);
+    const u = units.get(c.id);
+    const { r, issues: is } = resolveCut(c, i, p, kb, u);
     issues.push(...is);
     const last = i === p.cuts.length - 1;
     const overlap = !last && OVERLAPPING.includes(r.transition) ? r.transitionSec : 0;
@@ -261,6 +325,19 @@ export function computeTimeline(p: Project, kb: KB): Timeline {
     cuts.push({ ...r, start, end, overlap });
     t = t + r.D - overlap;
   });
+  // まとめて生成する単位：先頭の生成尺を共有し、採用区間を単位のクリップ内で順に割り当てる
+  for (const [headId, members] of groupBy(cuts)) {
+    if (members.length < 2) continue;
+    const head = members[0];
+    let off = head.useIn ?? 0;
+    for (const m of members) {
+      m.G = head.G;
+      m.useIn = ms(off);
+      m.useOut = ms(off + m.D);
+      off += m.D;
+    }
+    void headId;
+  }
   // 重なりは前後どちらのカットの半分も超えない
   cuts.forEach((c, i) => {
     if (c.overlap > 0) {
@@ -275,11 +352,15 @@ export function computeTimeline(p: Project, kb: KB): Timeline {
   if (planned !== null && Math.abs(planned - total) > 0.05 && p.cuts.length > 1) {
     issues.push({ level: 'warning', code: 'TOTAL_MISMATCH', msg: `カットの合計（${total}秒）が企画の尺（${planned}秒）と違います。`, options: ['「比例で揃える」で各カットの尺を調整する'] });
   }
-  for (const tl of p.telops) {
-    if (tl.startSec < -1e-9 || tl.endSec > total + 1e-9 || tl.endSec <= tl.startSec) {
-      issues.push({ level: 'error', code: 'TELOP_RANGE', msg: `テロップ「${tl.text}」の表示区間（${tl.startSec}〜${tl.endSec}秒）が完成映像（0〜${total}秒）の外にあるか、終了が開始より前です。` });
+  const telops = telopTimes(p, cuts);
+  p.telops.forEach((tl, k) => {
+    const r = telops[k];
+    if (tl.anchorCutId && !cuts.some((c) => c.id === tl.anchorCutId)) {
+      issues.push({ level: 'error', code: 'TELOP_ANCHOR', msg: `テロップ「${tl.text}」を付けたカットが見つかりません。` });
+    } else if (r.start < -1e-9 || r.end > total + 1e-9 || r.end <= r.start) {
+      issues.push({ level: 'error', code: 'TELOP_RANGE', msg: `テロップ「${tl.text}」の表示区間（${r.start}〜${r.end}秒）が完成映像（0〜${total}秒）の外にあるか、終了が開始より前です。` });
     }
-  }
+  });
   let bgm: Timeline['bgm'];
   if (p.audio) {
     const a = p.audio;
@@ -289,7 +370,8 @@ export function computeTimeline(p: Project, kb: KB): Timeline {
       issues.push({ level: 'warning', code: 'BGM_SHORT', msg: `BGMの使用区間（${ms(a.useTo - a.useFrom)}秒）が映像より短く、${ms(a.bgmAt + a.useTo - a.useFrom)}秒以降は無音になります。` });
     }
   }
-  return { cuts, total, bgm, issues };
+  const genCount = new Set(cuts.filter((c) => c.method === 'video').map((c) => c.unitId)).size;
+  return { cuts, total, telops, genCount, bgm, issues };
 }
 
 /** 秒を「0:12.500」の形にする */

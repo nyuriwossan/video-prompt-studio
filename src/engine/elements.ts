@@ -55,12 +55,13 @@ const hasJa = (s: string) => /[\u3040-\u30ff\u3400-\u9fff\uff00-\uffef]/.test(s)
 
 /** 避けたいことの選択肢と、肯定文への言い換え（ネガティブ欄のないサービス向け） */
 export const AVOID_PRESETS: { id: string; ja: string; en: string; jaPositive: string }[] = [
-  { id: 'extra_people', ja: '人数が増える', en: 'Only the specified characters appear; no extra people.', jaPositive: '指定した人物以外は登場しない。' },
-  { id: 'face_change', ja: '顔が変わる', en: 'Keep the same face throughout the clip.', jaPositive: '顔立ちはクリップ全体で変えない。' },
-  { id: 'outfit_change', ja: '衣装が変わる', en: 'Keep the same outfit throughout the clip.', jaPositive: '衣装はクリップ全体で変えない。' },
+  // 公式ガイドの推奨（v0.2.2）：不要なものを名指しせず、映すべき状態を肯定形で書く
+  { id: 'extra_people', ja: '人数が増える', en: 'Only the specified characters appear.', jaPositive: '画面に映るのは指定した人物だけ。' },
+  { id: 'face_change', ja: '顔が変わる', en: 'The face stays the same throughout the clip.', jaPositive: '顔立ちはクリップ全体で同じに保つ。' },
+  { id: 'outfit_change', ja: '衣装が変わる', en: 'The outfit stays the same throughout the clip.', jaPositive: '衣装はクリップ全体で同じに保つ。' },
   { id: 'camera_move', ja: 'カメラが動く', en: 'The camera remains completely still.', jaPositive: 'カメラは完全に静止させる。' },
-  { id: 'text_on_screen', ja: '文字が出る', en: 'No text, letters or logos appear on screen.', jaPositive: '画面に文字・ロゴを出さない。' },
-  { id: 'background_change', ja: '背景が変わる', en: 'The background stays the same throughout.', jaPositive: '背景は最後まで変えない。' },
+  { id: 'text_on_screen', ja: '文字が出る', en: 'Every surface, such as walls and signs, stays plain and blank.', jaPositive: '壁や看板などの面は無地のまま保つ。' },
+  { id: 'background_change', ja: '背景が変わる', en: 'The background stays the same throughout.', jaPositive: '背景は最後まで同じに保つ。' },
   { id: 'fast_motion', ja: '急な動き', en: 'All movements are slow and smooth.', jaPositive: '動きはすべてゆっくり滑らかにする。' },
 ];
 

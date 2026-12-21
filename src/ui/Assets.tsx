@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react';
-import { useStore, update, toast } from '../store';
+import { useStore, update, toast, getState } from '../store';
+import { suggestMaterials, imagePrompts, toMake, MATERIAL_JA, PRIORITY_JA, STATUS_JA as MAT_STATUS_JA } from '../engine/materials';
+import { ensureAnalyzed } from './Music';
 import { prepareImage, prepareAudio } from '../storage/assets';
 import { putAsset } from '../storage/db';
 import { createCharacter } from '../model/defaults';
 import type { AssetRef, Character, MaterialType, Pronoun, Project } from '../model/types';
-import { Fold, TextField, Thumb, Dialog, ask, fmtBytes, useAssetUrl } from './common';
+import { Fold, TextField, Thumb, Dialog, ask, fmtBytes, useAssetUrl, CopyBox } from './common';
+import type { MaterialItem } from '../model/types';
 import { ModeASteps } from './App';
 
 export const TYPE_JA: Record<MaterialType, string> = {
@@ -21,6 +24,7 @@ const PRONOUNS: { v: Pronoun; label: string }[] = [
 
 function removeAssetRefs(d: Project, id: string) {
   d.assetRefs = d.assetRefs.filter((a) => a.id !== id);
+  for (const ch of d.characters) if (ch.refAssetIds) ch.refAssetIds = ch.refAssetIds.filter((x) => x !== id);
   for (const c of d.cuts) {
     if (c.startFrame?.assetId === id) delete c.startFrame.assetId;
     if (c.endFrame?.assetId === id) delete c.endFrame.assetId;
@@ -32,23 +36,30 @@ function removeAssetRefs(d: Project, id: string) {
 export type ImageUse = 'start' | 'ref' | 'none';
 export const USE_JA: Record<ImageUse, string> = { start: '開始フレーム（動画の1コマ目）', ref: '外見の参照資料', none: '使わない' };
 
-/** モードAで画像の使い方を決める（カット1） */
+/** 画像の使い方（カット1の開始フレーム／外見の参照資料／使わない）。外見の参照資料はキャラクターに紐付ける（v0.2.2） */
 export function imageUseOf(p: Project, id: string): ImageUse {
   const c = p.cuts[0];
-  if (!c) return 'none';
-  if (c.startFrame?.assetId === id) return 'start';
-  if (c.refs.some((r) => r.assetId === id)) return 'ref';
+  if (c?.startFrame?.assetId === id) return 'start';
+  if (c?.refs.some((r) => r.assetId === id)) return 'ref';
+  if (p.characters.some((ch) => ch.refAssetIds?.includes(id))) return 'ref';
   return 'none';
 }
 export function setImageUse(d: Project, id: string, use: ImageUse) {
   const c = d.cuts[0];
   const a = d.assetRefs.find((x) => x.id === id);
-  if (!c || !a) return;
-  c.refs = c.refs.filter((r) => r.assetId !== id);
-  if (c.startFrame?.assetId === id) c.startFrame = undefined;
-  if (use === 'start') c.startFrame = { assetId: id };
-  if (use === 'ref')
-    c.refs.push({ assetId: id, role: a.type === 'background' ? 'background' : a.type === 'costume' ? 'outfit' : 'identity', characterId: a.characterId ?? d.characters[0]?.id });
+  if (!a) return;
+  for (const cut of d.cuts) cut.refs = cut.refs.filter((r) => r.assetId !== id);
+  for (const ch of d.characters) if (ch.refAssetIds) ch.refAssetIds = ch.refAssetIds.filter((x) => x !== id);
+  if (c && c.startFrame?.assetId === id) c.startFrame = undefined;
+  if (use === 'start' && c) c.startFrame = { assetId: id };
+  if (use === 'ref') {
+    if (a.type === 'background' || a.type === 'costume') {
+      if (c) c.refs.push({ assetId: id, role: a.type === 'background' ? 'background' : 'outfit', characterId: a.characterId });
+    } else {
+      const ch = d.characters.find((x) => x.id === a.characterId) ?? d.characters[0];
+      if (ch) ch.refAssetIds = [...(ch.refAssetIds ?? []), id];
+    }
+  }
 }
 /** モードAで、キャラクター1人・カット1つのとき：2枚目以降は外見の参照資料として自動で紐付ける */
 export function autoLinkEnabled(p: Project): boolean {
@@ -66,6 +77,7 @@ export function AssetsScreen() {
   const images = p.assetRefs.filter((a) => a.kind === 'image');
   const audioRef = p.assetRefs.find((a) => a.kind === 'audio');
   const startId = p.cuts[0]?.startFrame?.assetId;
+  const usedAsFrame = (id: string) => p.cuts.findIndex((c) => c.startFrame?.assetId === id || c.endFrame?.assetId === id);
 
   async function addImages(files: FileList | null) {
     if (!files?.length) return;
@@ -112,6 +124,7 @@ export function AssetsScreen() {
         };
       });
       toast('楽曲を登録しました');
+      ensureAnalyzed(getState().project!).catch((e) => toast(`波形を解析できませんでした：${e?.message ?? ''}`));
     } catch (e: any) {
       toast(e?.message ?? '読み込めませんでした');
     }
@@ -164,7 +177,7 @@ export function AssetsScreen() {
                 </button>
                 <div className="cap">
                   <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.name}</div>
-                  {a.id === startId ? <span className="badge lock">開始フレームに使用中</span> : imageUseOf(p, a.id) === 'ref' ? <span className="badge obs">参照資料として添付</span> : <span className="badge">{TYPE_JA[a.type]}</span>}
+                  {p.mode !== 'image' && usedAsFrame(a.id) >= 0 ? <span className="badge lock">カット{usedAsFrame(a.id) + 1}で使用中</span> : a.id === startId ? <span className="badge lock">開始フレームに使用中</span> : imageUseOf(p, a.id) === 'ref' ? <span className="badge obs">参照資料として添付</span> : <span className="badge">{TYPE_JA[a.type]}</span>}
                   <div className="sub">
                     {a.width}×{a.height}
                   </div>
@@ -181,7 +194,7 @@ export function AssetsScreen() {
         {p.characters.map((ch, i) => (
           <CharacterEditor key={ch.id} ch={ch} index={i} expert={expert} />
         ))}
-        {expert && (
+        {(expert || p.mode !== 'image') && (
           <button className="btn" onClick={() => update((d) => void d.characters.push(createCharacter()))}>
             キャラクターを追加
           </button>
@@ -190,7 +203,7 @@ export function AssetsScreen() {
 
       <section className="card stack">
         <h2>楽曲（任意）</h2>
-        <p className="sub">BGMを登録しておくと、Phase 2 で波形を見ながらカットを割れるようになります。今は登録と再生だけです。</p>
+        <p className="sub">{p.mode === 'image' ? 'BGMは登録と再生ができます。' : 'BGMを登録すると、「構成」で波形を見ながらマーカーを置き、カットを合わせられます。'}解析は端末内で行い、外部には送りません。</p>
         {audioRef ? <AudioItem a={audioRef} /> : null}
         <div className="row actions">
           <button className="btn" disabled={busy} onClick={() => audRef.current?.click()}>
@@ -200,6 +213,8 @@ export function AssetsScreen() {
         </div>
         <input ref={audRef} type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" hidden onChange={(e) => { addAudio(e.target.files?.[0]); e.target.value = ''; }} />
       </section>
+
+      {p.mode !== 'image' && <MaterialsSection />}
 
       {editAsset && <AssetDialog a={editAsset} onClose={() => setEditing(null)} />}
     </div>
@@ -421,9 +436,12 @@ function AssetDialog({ a, onClose }: { a: AssetRef; onClose: () => void }) {
           </select>
         </label>
         {p.mode === 'image' && <UseSelect a={a} />}
+        {p.mode !== 'image' && p.characters.length > 0 && a.type !== 'background' && a.type !== 'costume' && (
+          <RefToggle a={a} />
+        )}
         <Fold title="属性（衣装・場所・ポーズ・表情など）">
           <div className="stack">
-            <small>同じキャラ・同じ種類でも、ここが違えば別の素材として扱います（Phase 2 の必要素材の提案で使います）。</small>
+            <small>同じキャラ・同じ種類でも、ここが違えば別の素材として扱います（必要素材の提案で使います）。</small>
             {attr('outfit', '衣装')}
             {attr('location', '場所・背景')}
             {attr('pose', 'ポーズ')}
@@ -450,5 +468,136 @@ function AssetDialog({ a, onClose }: { a: AssetRef; onClose: () => void }) {
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** 外見の参照資料として、キャラクターに紐付ける（そのキャラクターが映るすべてのカットの指示書に載る） */
+function RefToggle({ a }: { a: AssetRef }) {
+  const p = useStore((s) => s.project)!;
+  const ch = p.characters.find((x) => x.id === a.characterId) ?? p.characters[0];
+  const on = !!ch.refAssetIds?.includes(a.id);
+  return (
+    <label className="row">
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(e) =>
+          update((d) => {
+            const c = d.characters.find((x) => x.id === ch.id);
+            if (!c) return;
+            c.refAssetIds = (c.refAssetIds ?? []).filter((x) => x !== a.id);
+            if (e.target.checked) c.refAssetIds.push(a.id);
+          })
+        }
+      />
+      <span>
+        「{ch.name || 'キャラクター'}」の外見の参照資料にする
+        <br />
+        <small>このキャラクターが映るカットの指示書に、参照資料として添付します。</small>
+      </span>
+    </label>
+  );
+}
+
+const ITEM_STATUSES: MaterialItem['status'][] = ['suggested', 'have', 'make', 'skip'];
+
+/** 必要素材の提案（モードB・C）。提案は規則による目安で、状態は利用者が決める */
+function MaterialsSection() {
+  const p = useStore((s) => s.project)!;
+  const kb = useStore((s) => s.kb)!;
+  const items = p.materialPlan;
+  const images = p.assetRefs.filter((x) => x.kind === 'image');
+  const prompts = new Map(imagePrompts(p, kb, toMake(items)).map((x) => [x.item.id, x]));
+  const setItem = (id: string, fn: (m: MaterialItem) => void) =>
+    update((d) => {
+      const m = d.materialPlan.find((x) => x.id === id);
+      if (m) {
+        fn(m);
+        m.manual = true;
+      }
+    });
+  const cutNo = (id?: string) => (id ? p.cuts.findIndex((c) => c.id === id) + 1 : 0);
+  const shared = items.filter((m) => m.scope === 'shared');
+  const perCut = items.filter((m) => m.scope === 'cut');
+  const count = (st: MaterialItem['status']) => items.filter((m) => m.status === st).length;
+  const row = (m: MaterialItem) => {
+    const pr = prompts.get(m.id);
+    return (
+      <div key={m.id} className="card soft stack" style={{ margin: 0 }}>
+        <div className="row">
+          <b className="grow">
+            {m.scope === 'cut' ? `カット${cutNo(m.cutId)}：` : ''}
+            {MATERIAL_JA[m.type]}
+            {m.characterId ? `（${p.characters.find((c) => c.id === m.characterId)?.name || 'キャラクター'}）` : ''}
+          </b>
+          <span className={'badge' + (m.priority === 'required' ? ' lock' : '')}>{PRIORITY_JA[m.priority]}</span>
+        </div>
+        <small>{m.reasonJa}</small>
+        {m.compositionJa && <small>構図：{m.compositionJa}</small>}
+        {m.scope === 'shared' && m.cutIds.length > 0 && <small>使うカット：{m.cutIds.map((id) => cutNo(id)).filter(Boolean).join('・')}</small>}
+        <div className="row">
+          <label className="field mini">
+            <span className="lbl">状態</span>
+            <select aria-label={`${MATERIAL_JA[m.type]}の状態`} value={m.status} onChange={(e) => setItem(m.id, (x) => void (x.status = e.target.value as MaterialItem['status']))}>
+              {ITEM_STATUSES.map((k) => (
+                <option key={k} value={k}>
+                  {MAT_STATUS_JA[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {m.status === 'have' && images.length > 0 && (
+            <label className="field mini">
+              <span className="lbl">手持ちの画像</span>
+              <select value={m.assetId ?? ''} onChange={(e) => setItem(m.id, (x) => void (x.assetId = e.target.value || undefined))}>
+                <option value="">（選ばない）</option>
+                {images.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {m.manual && <span className="badge auto">手で変更</span>}
+        </div>
+        {pr && (
+          <Fold title="画像生成プロンプト">
+            <div className="stack">
+              <CopyBox label="日本語（自然文）" text={pr.ja} />
+              <CopyBox label="英語（自然文）" text={pr.en} />
+              <CopyBox label="タグ列" text={pr.tags} />
+              <small>画像生成AIの結果は保証されません。文字は画像に入れず、編集でテロップとして載せます。</small>
+            </div>
+          </Fold>
+        )}
+      </div>
+    );
+  };
+  return (
+    <section className="card stack">
+      <h2>必要素材</h2>
+      <p className="sub">カット構成から、用意すると良い素材を工房の規則で提案します（目安で、生成結果を保証するものではありません）。手持ちの画像で足りるものは「手持ちで足りる」、作るものは「作る」にしてください。手で変えた状態は、提案を更新しても残ります。</p>
+      <div className="row actions">
+        <button
+          className="btn primary"
+          onClick={() => {
+            update((d) => void (d.materialPlan = suggestMaterials(d, kb)));
+            toast('必要素材の提案を更新しました');
+          }}
+        >
+          {items.length ? '提案を更新' : '必要素材を提案する'}
+        </button>
+        {items.length > 0 && (
+          <small>
+            {ITEM_STATUSES.map((k) => `${MAT_STATUS_JA[k]} ${count(k)}`).join('・')}
+          </small>
+        )}
+      </div>
+      {shared.length > 0 && <h3 style={{ margin: '4px 0 0' }}>共通の素材</h3>}
+      {shared.map(row)}
+      {perCut.length > 0 && <h3 style={{ margin: '8px 0 0' }}>カットごとの素材</h3>}
+      {perCut.map(row)}
+    </section>
   );
 }

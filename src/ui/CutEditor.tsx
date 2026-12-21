@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useStore, update, setScreen, toast } from '../store';
+import { useMemo } from 'react';
+import { useStore, update, setScreen, toast, openCut } from '../store';
 import { computeTimeline, durationSpecFor, type Issue } from '../model/timeline';
 import { checkProject, ackKey, motionBudgetFor } from '../engine/checks';
 import { AVOID_PRESETS } from '../engine/elements';
@@ -139,7 +139,8 @@ export function CutScreen() {
   const p = useStore((s) => s.project)!;
   const kb = useStore((s) => s.kb)!;
   const expert = useStore((s) => s.settings.uiMode === 'expert');
-  const [index] = useState(0);
+  const index = Math.max(0, Math.min(p.cuts.length - 1, useStore((s) => s.cutIndex)));
+  const multi = p.mode !== 'image';
   const cut = p.cuts[index];
   const tl = useMemo(() => computeTimeline(p, kb), [p, kb]);
   const issues = useMemo(() => checkProject(p, kb), [p, kb]);
@@ -194,18 +195,68 @@ export function CutScreen() {
   return (
     <div>
       <ModeASteps />
-      <h1>カット{p.cuts.length > 1 ? ` ${index + 1}` : ''}の演出</h1>
+      {multi && (
+        <div className="row" style={{ marginBottom: 6 }}>
+          <button className="btn small" onClick={() => setScreen('compose')}>
+            ← 構成
+          </button>
+          <span className="grow" />
+          <button className="btn small" aria-label="前のカット" disabled={index === 0} onClick={() => openCut(index - 1)}>
+            ◀ 前
+          </button>
+          <b>
+            {index + 1}/{p.cuts.length}
+          </b>
+          <button className="btn small" aria-label="次のカット" disabled={index >= p.cuts.length - 1} onClick={() => openCut(index + 1)}>
+            次 ▶
+          </button>
+        </div>
+      )}
+      <h1>
+        カット{p.cuts.length > 1 ? ` ${index + 1}` : ''}の演出
+        {multi && <span className="sub" style={{ fontSize: '0.9rem', fontWeight: 400 }}> {rc.start}〜{rc.end}秒・{rc.method === 'video' ? '動画生成' : rc.method === 'still' ? '静止画演出' : 'タイトルカード'}</span>}
+      </h1>
       <IssueList issues={issues} cutId={cut.id} />
 
+      {multi && (
+        <section className="card stack">
+          <label className="field">
+            <span className="lbl">見出し</span>
+            <input type="text" value={cut.label ?? ''} placeholder="例：振り返る" onChange={(e) => setCut((c) => void (c.label = e.target.value.slice(0, 200)), 'label')} />
+          </label>
+          {p.characters.length > 0 && (
+            <Chips
+              label="映る人物"
+              multi
+              value={cut.subjects}
+              options={p.characters.map((ch) => ({ id: ch.id, label: ch.name || '名前なし' }))}
+              onChange={(v) => setCut((c) => void (c.subjects = v))}
+            />
+          )}
+          {rc.method === 'still' && (
+            <AutoSelect
+              label="静止画の動かし方（編集で付ける）"
+              field={cut.stillMotion as any}
+              options={[{ v: 'none', label: '動かさない' }, { v: 'zoom_in', label: 'ゆっくり寄る' }, { v: 'zoom_out', label: 'ゆっくり引く' }, { v: 'pan_left', label: '左へ流す' }, { v: 'pan_right', label: '右へ流す' }]}
+              autoLabel="ゆっくり寄る"
+              onChange={(f) => setCut((c) => void (c.stillMotion = f as any))}
+            />
+          )}
+          {rc.method === 'title' && <p className="sub">タイトルカードは生成しません。背景を「開始フレーム」で選び、文字は「構成」のテロップで編集時に載せます。凝った文字は作品紹介画像工房で作れます。</p>}
+        </section>
+      )}
+
       <section className="card stack">
-        <h2>開始フレーム</h2>
-        <FramePicker label="このカットの1コマ目" value={cut.startFrame?.assetId} onPick={(id) => setCut((c) => { c.startFrame = id ? { assetId: id } : undefined; if (id) c.refs = c.refs.filter((r) => r.assetId !== id); })} />
-        <Fold title="終了フレーム（任意）" badge={cut.endFrame?.assetId ? <span className="badge lock">指定あり</span> : undefined}>
+        <h2>{rc.method === 'video' ? '開始フレーム' : rc.method === 'still' ? '使う画像' : 'タイトルの背景'}</h2>
+        <FramePicker label={rc.method === 'video' ? 'このカットの1コマ目' : rc.method === 'still' ? 'このカットに映す画像' : '背景の画像'} value={cut.startFrame?.assetId} onPick={(id) => setCut((c) => { c.startFrame = id ? { assetId: id } : undefined; if (id) c.refs = c.refs.filter((r) => r.assetId !== id); })} />
+        {rc.method === 'video' && <Fold title="終了フレーム（任意）" badge={cut.endFrame?.assetId ? <span className="badge lock">指定あり</span> : undefined}>
           <p className="sub">表情の変化や振り返りの到達点を固定したいときに使います。開始フレームと画角・背景・光を揃え、変える要素は1つに絞るのが目安です。</p>
           <FramePicker label="最後の状態" value={cut.endFrame?.assetId} onPick={(id) => setCut((c) => { c.endFrame = id ? { assetId: id } : undefined; if (id) c.refs = c.refs.filter((r) => r.assetId !== id); })} />
-        </Fold>
+        </Fold>}
       </section>
 
+      {rc.method === 'video' && (
+        <>
       <section className="card stack">
         <h2>おすすめの演出（任意）</h2>
         <p className="sub">動き・カメラ・演出をまとめて設定します。設定したあとで個別に変えられます。組み合わせは工房の提案で、生成結果は未検証です。</p>
@@ -259,6 +310,9 @@ export function CutScreen() {
         </Fold>
       </section>
 
+        </>
+      )}
+
       <section className="card stack">
         <h2>尺と見え方</h2>
         <label className="field">
@@ -279,6 +333,7 @@ export function CutScreen() {
         </div>
       </section>
 
+      {rc.method === 'video' && (
       <section className="card stack">
         <h2>避けたいこと（任意）</h2>
         <p className="sub">{target?.negativeField?.value === true ? 'ネガティブ欄に入れます。' : 'ネガティブ欄が確認できていないサービスでは、肯定文に言い換えて本文に入れます。'}</p>
@@ -296,6 +351,7 @@ export function CutScreen() {
           onChange={(t) => setCut((c) => void (c.avoid = [...c.avoid.filter((a) => AVOID_PRESETS.some((x) => x.id === a)), ...t.split('\n').map((x) => x.slice(0, 200)).filter((x, i, a) => x || i < a.length - 1).slice(0, 30)]), 'avoid')}
         />
       </section>
+      )}
 
       <section className="card stack">
         <h2>自由入力（任意）</h2>
@@ -336,6 +392,19 @@ export function CutScreen() {
                 </div>
                 <TextField label="日本語" value={b.textJa} onChange={(v) => setCut((c) => void (c.beats![i].textJa = v), `bj${i}`)} />
                 <TextField label="英語（PIXAI・英語出力用）" value={b.textEn ?? ''} onChange={(v) => setCut((c) => void (c.beats![i].textEn = v), `be${i}`)} />
+                {p.assetRefs.some((a) => a.kind === 'image') && (
+                  <label className="field">
+                    <span className="lbl">中間フレーム（任意：この時刻に目指す状態の画像）</span>
+                    <select value={b.assetId ?? ''} onChange={(e) => setCut((c) => void (c.beats![i].assetId = e.target.value || undefined))}>
+                      <option value="">なし</option>
+                      {p.assetRefs.filter((a) => a.kind === 'image').map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
               </div>
             ))}
             <button className="btn small" onClick={() => setCut((c) => void (c.beats = [...(c.beats ?? []), { from: c.beats?.at(-1)?.to ?? 0, to: Math.min(c.durationSec, (c.beats?.at(-1)?.to ?? 0) + 2), textJa: '' }]))}>
@@ -346,6 +415,11 @@ export function CutScreen() {
       </section>
 
       <div className="row actions" style={{ justifyContent: 'flex-end' }}>
+        {multi && index < p.cuts.length - 1 && (
+          <button className="btn" onClick={() => openCut(index + 1)}>
+            次のカットへ
+          </button>
+        )}
         <button className="btn primary" onClick={() => setScreen('output')}>
           出力へ進む
         </button>
