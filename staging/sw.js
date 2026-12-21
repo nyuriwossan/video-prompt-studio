@@ -4,8 +4,8 @@
 //    同じオリジンの他の工房のキャッシュ・IndexedDB・localStorage には触れない。
 //  - 本番の SW は自分の配下の `staging/` へのリクエストに応答しない（検証版は自分の SW を持つ）。
 const ENV = "staging";
-const BUILD = "0.1.0-20261221000151";
-const FILES = ["assets/index-Bhiap5wz.js","assets/index-C-00i0qt.css","data/data_meta.json","data/defaults.json","data/dictionary.json","data/material_rules.json","data/presets.json","data/services.json","data/telop_styles.json","data/timing.json","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-32.png","icons/icon-512.png","icons/icon-maskable-512.png","manifest.webmanifest"];
+const BUILD = "0.1.0-20261221133315";
+const FILES = ["assets/index-83LSZnYE.js","assets/index-C-00i0qt.css","data/data_meta.json","data/defaults.json","data/dictionary.json","data/direction_presets.json","data/material_rules.json","data/presets.json","data/services.json","data/telop_styles.json","data/term_pairs.json","data/timing.json","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-32.png","icons/icon-512.png","icons/icon-maskable-512.png","manifest.webmanifest"];
 const PREFIX = `vps-${ENV}-`;
 const CACHE = PREFIX + BUILD;
 const SCOPE = new URL(self.registration.scope);
