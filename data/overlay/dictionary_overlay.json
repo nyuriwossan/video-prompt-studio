@@ -1,25 +1,30 @@
 {
- "version": "0.2.1",
- "note": "原本（data/source）を変更せずに足す情報。{S}{s}{P}{p}{o}は英文の主語・所有格・目的語、{名}は日本語の人物名。status: observed は実験で1回以上それらしく動いたもの（効果は断定しない）。",
+ "version": "0.3.0",
+ "note": "原本（data/source）を変更せずに足す情報。{S}{s}{P}{p}{o}は英文の主語・所有格・目的語、{名}は日本語の人物名。status: observed は実験で1回以上それらしく動いたもの（効果は断定しない）。 role: main（主動作）/aux（補助動作）/timing（時間の指定）は工房独自の設計上の分類。",
  "items": {
   "blink_breathing": {
    "group": "motion_minor",
    "en": "{S} blinks slowly and breathes gently, shoulders rising and falling slightly.",
    "status": "observed",
-   "evidence": "EXP-01（Muse・1回）：瞬きと呼吸のみで安定。動きは小さい"
+   "evidence": "EXP-01（Muse・1回）：瞬きと呼吸のみで安定。動きは小さい",
+   "role": "aux",
+   "ja": "ゆっくり瞬きし、肩がわずかに上下する穏やかな呼吸。",
+   "jaNote": "工房の上書きで英文から「Locked camera.」を外した際、日本語の「カメラ固定。」が残っていた不整合を修正（カメラは別の欄で選ぶため、日英とも動きの記述だけにする）。2026-12-21"
   },
   "gaze_shift": {
    "group": "motion_minor",
    "en": "{P} gaze shifts from the window to the camera, head almost still.",
    "status": "observed",
-   "evidence": "EXP-02（Muse・1回）：区間指定どおりの視線移動に概ね追従"
+   "evidence": "EXP-02（Muse・1回）：区間指定どおりの視線移動に概ね追従",
+   "role": "main"
   },
   "expression_change": {
    "group": "motion_minor",
    "en": "{P} neutral expression softens into a gentle smile over the clip.",
    "needs": [
     "end_frame"
-   ]
+   ],
+   "role": "main"
   },
   "smile_laugh": {
    "group": "motion_minor",
@@ -28,7 +33,8 @@
     "face"
    ],
    "status": "observed",
-   "evidence": "EXP-02（Muse・1回）：微笑みとうなずきに概ね追従"
+   "evidence": "EXP-02（Muse・1回）：微笑みとうなずきに概ね追従",
+   "role": "main"
   },
   "tearful": {
    "group": "motion_minor",
@@ -36,25 +42,30 @@
    "needs": [
     "face",
     "end_frame"
-   ]
+   ],
+   "role": "main"
   },
   "head_turn": {
    "group": "motion_minor",
-   "en": "{S} tilts {p} head slightly and nods once, curious."
+   "en": "{S} tilts {p} head slightly and nods once, curious.",
+   "role": "main"
   },
   "finger_gesture": {
    "group": "motion_minor",
-   "en": "{S} tucks a strand of hair behind {p} ear with one hand."
+   "en": "{S} tucks a strand of hair behind {p} ear with one hand.",
+   "role": "main"
   },
   "hair_sway": {
    "group": "motion_minor",
    "en": "{P} long hair sways gently in the breeze, individual strands moving.",
    "status": "observed",
-   "evidence": "EXP-03（Muse・1回）：髪と裾の揺れが出た"
+   "evidence": "EXP-03（Muse・1回）：髪と裾の揺れが出た",
+   "role": "aux"
   },
   "cloth_sway": {
    "group": "motion_minor",
-   "en": "{P} skirt and ribbons flutter softly as {s} turns."
+   "en": "{P} skirt and ribbons flutter softly as {s} turns.",
+   "role": "aux"
   },
   "turn_around": {
    "group": "motion_major",
@@ -65,7 +76,8 @@
     "end_frame"
    ],
    "status": "observed",
-   "evidence": "EXP-03（Muse・1回・三面図参照）：衣装・髪型が破綻せず振り返った"
+   "evidence": "EXP-03（Muse・1回・三面図参照）：衣装・髪型が破綻せず振り返った",
+   "role": "main"
   },
   "walking": {
    "group": "motion_major",
@@ -74,18 +86,21 @@
     "full_body"
    ],
    "status": "observed",
-   "evidence": "EXP-04（Muse・1回）：同一性は保たれたが、歩行の推進力は弱くその場で揺れる印象"
+   "evidence": "EXP-04（Muse・1回）：同一性は保たれたが、歩行の推進力は弱くその場で揺れる印象",
+   "role": "main"
   },
   "running": {
    "group": "motion_major",
    "en": "{S} runs across the field, hair and coat trailing behind {o}.",
    "needs": [
     "full_body"
-   ]
+   ],
+   "role": "main"
   },
   "hand_reach": {
    "group": "motion_major",
-   "en": "{S} reaches {p} hand slowly toward the camera, fingers relaxed."
+   "en": "{S} reaches {p} hand slowly toward the camera, fingers relaxed.",
+   "role": "main"
   },
   "action_sword": {
    "group": "motion_major",
@@ -93,14 +108,16 @@
    "needs": [
     "full_body",
     "end_frame"
-   ]
+   ],
+   "role": "main"
   },
   "dance": {
    "group": "motion_major",
    "en": "{S} does a simple two-step dance move, swaying side to side, smiling.",
    "needs": [
     "full_body"
-   ]
+   ],
+   "role": "main"
   },
   "jump": {
    "group": "motion_major",
@@ -108,37 +125,43 @@
    "needs": [
     "full_body",
     "end_frame"
-   ]
+   ],
+   "role": "main"
   },
   "two_people_interaction": {
    "group": "motion_major",
    "needs": [
     "group"
-   ]
+   ],
+   "role": "main"
   },
   "group_scene": {
    "group": "motion_major",
    "needs": [
     "group"
-   ]
+   ],
+   "role": "main"
   },
   "duration_seconds": {
    "group": "timing",
    "en": "A 5-second clip: {s} looks up and smiles by the end.",
    "requires": "time_segments",
    "status": "observed",
-   "evidence": "EXP-02（Muse・1回）：0-2秒／2-4秒／4-5秒の区間指定に概ね追従。厳密な一致はしない"
+   "evidence": "EXP-02（Muse・1回）：0-2秒／2-4秒／4-5秒の区間指定に概ね追従。厳密な一致はしない",
+   "role": "timing"
   },
   "action_sequence": {
    "group": "timing",
-   "en": "First {s} closes the book, then {s} stands up and looks out the window."
+   "en": "First {s} closes the book, then {s} stands up and looks out the window.",
+   "role": "timing"
   },
   "multi_cut": {
    "group": "timing",
    "en": "Cut 1: close-up of {p} eyes opening. Cut 2: wide shot of the room at dawn.",
    "requires": "multi_cut",
    "status": "observed",
-   "evidence": "EXP-05・06（Muse・各1回）：2カット／3カット相当を1回の生成で作れた"
+   "evidence": "EXP-05・06（Muse・各1回）：2カット／3カット相当を1回の生成で作れた",
+   "role": "timing"
   },
   "start_end_state": {
    "group": "timing",
@@ -147,18 +170,21 @@
     "end_frame"
    ],
    "status": "observed",
-   "evidence": "EXP-05（Muse・1回）：開始・終了が参照画像にほぼ一致した"
+   "evidence": "EXP-05（Muse・1回）：開始・終了が参照画像にほぼ一致した",
+   "role": "timing"
   },
   "music_sync": {
    "group": "timing",
-   "en": "{P} steps land on the beat; a gentle bounce with the rhythm."
+   "en": "{P} steps land on the beat; a gentle bounce with the rhythm.",
+   "role": "timing"
   },
   "loop": {
    "group": "timing",
    "conflicts": [
     "start_end_state",
     "action_sequence"
-   ]
+   ],
+   "role": "timing"
   },
   "hold_pose": {
    "group": "timing",
@@ -169,7 +195,8 @@
     "jump",
     "dance",
     "action_sword"
-   ]
+   ],
+   "role": "timing"
   },
   "zoom_in": {
    "en": "Slow zoom in from a medium shot to a close-up of {p} face.",

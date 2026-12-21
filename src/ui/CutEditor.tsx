@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { useStore, update, setScreen } from '../store';
+import { useStore, update, setScreen, toast } from '../store';
 import { computeTimeline, durationSpecFor, type Issue } from '../model/timeline';
-import { checkProject, ackKey } from '../engine/checks';
+import { checkProject, ackKey, motionBudgetFor } from '../engine/checks';
 import { AVOID_PRESETS } from '../engine/elements';
 import { STATUS_JA, type DictItem } from '../data/kb';
 import type { Cut, Field } from '../model/types';
@@ -151,6 +151,39 @@ export function CutScreen() {
     }, { coalesce: coalesce ? `${coalesce}:${cut.id}` : undefined });
   const arr = (f: Field<string[]>) => (f.m === 'set' ? f.v ?? [] : []);
   const motions = kb.dict.filter((d) => d.kind === 'motion');
+  const mainItems = motions.filter((d) => d.role === 'main');
+  const auxItems = motions.filter((d) => d.role === 'aux');
+  const timingItems = motions.filter((d) => d.role === 'timing');
+  const roleOf = (id: string) => kb.byId.get(id)?.role;
+  const mainIds = arr(cut.motions).filter((id) => roleOf(id) === 'main');
+  const auxIds = arr(cut.motions).filter((id) => roleOf(id) === 'aux');
+  const timingIds = arr(cut.motions).filter((id) => roleOf(id) === 'timing');
+  const setMotions = (m: string[], a: string[], t: string[]) => {
+    const v = [...m, ...a, ...t];
+    setCut((c) => void (c.motions = v.length ? { m: 'set', v } : { m: 'unset' }));
+  };
+  const budgetSec = rc.method === 'video' && rc.G !== null ? rc.G : cut.durationSec;
+  const budget = motionBudgetFor(kb, budgetSec);
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  const activePreset = kb.directionPresets.find(
+    (x) =>
+      same(x.motions, arr(cut.motions)) &&
+      (cut.camera.m === 'set' ? cut.camera.v : undefined) === x.camera &&
+      same(x.directions, arr(cut.directions)),
+  )?.id;
+  /** 演出プリセットを1回の操作として適用する（Undo 1回で適用前に戻る） */
+  const applyPreset = (id: string) => {
+    const x = kb.directionPresets.find((d) => d.id === id);
+    if (!x) return;
+    const had = arr(cut.motions).length > 0 || cut.camera.m === 'set' || arr(cut.directions).length > 0;
+    setCut((c) => {
+      c.motions = x.motions.length ? { m: 'set', v: [...x.motions] } : { m: 'unset' };
+      c.camera = x.camera ? { m: 'set', v: x.camera } : { m: 'unset' };
+      c.directions = x.directions.length ? { m: 'set', v: [...x.directions] } : { m: 'unset' };
+      if (x.speed) c.speed = { m: 'set', v: x.speed } as any;
+    });
+    toast(had ? `「${x.nameJa}」を適用しました。前の設定は「元に戻す（↶）」で戻せます` : `「${x.nameJa}」を適用しました`);
+  };
   const cameras = kb.dict.filter((d) => d.kind === 'camera');
   const directions = kb.dict.filter((d) => d.kind === 'direction');
   const chosen = (ids: string[]) => ids.map((id) => kb.byId.get(id)).filter(Boolean) as DictItem[];
@@ -174,9 +207,41 @@ export function CutScreen() {
       </section>
 
       <section className="card stack">
+        <h2>おすすめの演出（任意）</h2>
+        <p className="sub">動き・カメラ・演出をまとめて設定します。設定したあとで個別に変えられます。組み合わせは工房の提案で、生成結果は未検証です。</p>
+        <Chips
+          label="おすすめの演出"
+          value={activePreset ? [activePreset] : []}
+          options={kb.directionPresets.map((x) => ({ id: x.id, label: x.nameJa, title: x.descJa }))}
+          onChange={(v) => v[0] && applyPreset(v[0])}
+        />
+        {activePreset && <small>{kb.directionPresets.find((x) => x.id === activePreset)?.descJa}</small>}
+      </section>
+
+      <section className="card stack">
         <h2>動き</h2>
-        <p className="sub">1カットに1〜2つが目安です。「観察あり」は実験で1回それらしく動いたもので、効果を保証するものではありません。</p>
-        <DictChips items={motions} label="動き" more={{ title: '大きな動き・人数・時間の指定', categories: ['複数人物', 'アクション', '時間軸指定'] }} multi value={arr(cut.motions)} onChange={(v) => setCut((c) => void (c.motions = v.length ? { m: 'set', v } : { m: 'unset' }))} />
+        <p className="sub">
+          生成尺{budgetSec}秒の目安：主動作{budget.main}つ・補助動作{budget.aux}つまで（工房独自の設計上の目安で、生成AIの確定的な制約ではありません）。「観察あり」は実験で1回それらしく動いたもので、効果を保証するものではありません。
+        </p>
+        <h3 style={{ margin: '4px 0 0' }}>主動作{expert ? '（複数選ぶと、選んだ順に出力）' : '（1つ）'}</h3>
+        <small>このカットで見せたい動作です。選ばずに補助動作だけでも作れます。</small>
+        <DictChips
+          items={mainItems}
+          label="主動作"
+          multi={expert}
+          more={{ title: '大きな動き・複数人物', categories: ['複数人物', 'アクション'] }}
+          value={mainIds}
+          onChange={(v) => setMotions(v, auxIds, timingIds)}
+        />
+        <h3 style={{ margin: '8px 0 0' }}>補助動作（複数可）</h3>
+        <small>主動作に添える小さな動きです。</small>
+        <DictChips items={auxItems} label="補助動作" multi value={auxIds} onChange={(v) => setMotions(mainIds, v, timingIds)} />
+        {(expert || timingIds.length > 0) && (
+          <Fold title="時間の指定（詳細）" open={timingIds.length > 0} badge={timingIds.length ? <span className="badge">{timingIds.length}件</span> : undefined}>
+            <p className="sub">動作ではなく、時間の使い方の指定です（秒数・順番・ループ・静止など）。</p>
+            <DictChips items={timingItems} label="時間の指定" multi value={timingIds} onChange={(v) => setMotions(mainIds, auxIds, v)} />
+          </Fold>
+        )}
         <Notes items={chosen(arr(cut.motions))} />
       </section>
 

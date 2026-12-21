@@ -184,11 +184,11 @@ describe('警告', () => {
     const p = project('generic_en', 4);
     p.cuts[0].motions = set(['turn_around', 'walking', 'hair_sway']);
     let is = checkProject(p, kb);
-    const w = is.find((i) => i.code === 'TOO_MANY_MOTIONS')!;
+    const w = is.find((i) => i.code === 'MOTION_MAIN_OVER')!;
     expect(w).toBeTruthy();
-    p.acks.push(`TOO_MANY_MOTIONS:${p.cuts[0].id}`);
+    p.acks.push(`MOTION_MAIN_OVER:${p.cuts[0].id}`);
     is = checkProject(p, kb);
-    expect(is.some((i) => i.code === 'TOO_MANY_MOTIONS')).toBe(false);
+    expect(is.some((i) => i.code === 'MOTION_MAIN_OVER')).toBe(false);
   });
   it('固定カメラと移動カメラの矛盾は辞書から判定', () => {
     const p = project('generic_en', 4);

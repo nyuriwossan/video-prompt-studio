@@ -1,0 +1,83 @@
+{
+ "version": "0.1.0",
+ "note": "初心者向けの演出プリセット（1カット用）。動き・カメラ・演出の組み合わせは工房の設計による提案で、組み合わせとしての生成結果は未検証。",
+ "presets": [
+  {
+   "id": "still_presence",
+   "nameJa": "静かな佇まい",
+   "descJa": "大きな動作はせず、瞬きと髪の揺れだけで「生きている絵」にする",
+   "motions": [
+    "blink_breathing",
+    "hair_sway"
+   ],
+   "camera": "locked",
+   "directions": [],
+   "speed": "slow"
+  },
+  {
+   "id": "turn_back",
+   "nameJa": "振り返り",
+   "descJa": "背中や横顔から、こちらへ振り返る",
+   "motions": [
+    "turn_around",
+    "hair_sway"
+   ],
+   "camera": "locked",
+   "directions": [],
+   "speed": "slow"
+  },
+  {
+   "id": "smile",
+   "nameJa": "ほほえみ",
+   "descJa": "表情がほころぶ瞬間に、ゆっくり寄る",
+   "motions": [
+    "smile_laugh",
+    "blink_breathing"
+   ],
+   "camera": "dolly_in",
+   "directions": [],
+   "speed": "slow"
+  },
+  {
+   "id": "in_the_wind",
+   "nameJa": "風の中",
+   "descJa": "風に髪と衣装がなびき、視線が動く",
+   "motions": [
+    "gaze_shift",
+    "hair_sway",
+    "cloth_sway"
+   ],
+   "camera": "locked",
+   "directions": [
+    "wind"
+   ],
+   "speed": "normal"
+  },
+  {
+   "id": "reach_out",
+   "nameJa": "手を伸ばす",
+   "descJa": "こちらへ手を差し伸べる",
+   "motions": [
+    "hand_reach",
+    "blink_breathing"
+   ],
+   "camera": "locked",
+   "directions": [],
+   "speed": "slow"
+  },
+  {
+   "id": "tears",
+   "nameJa": "涙",
+   "descJa": "目が潤み、ゆっくり顔へ寄る",
+   "motions": [
+    "tearful",
+    "blink_breathing"
+   ],
+   "camera": "zoom_in",
+   "directions": [
+    "depth_of_field"
+   ],
+   "speed": "slow"
+  }
+ ]
+}

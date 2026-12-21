@@ -30,6 +30,32 @@ for (const p of presets) {
     if (c.camera && dict.find((x) => x.id === c.camera)?.kind !== 'camera') errors.push(`${p.id}: カメラIDが不正 ${c.camera}`);
   }
 }
+// 日英の整合（片方の言語にだけある指示を検出）
+const terms = read('public/data/term_pairs.json').pairs;
+for (const it of dict) {
+  for (const t of terms) {
+    const ja = new RegExp(t.ja).test(it.ja);
+    const en = new RegExp(t.en, 'i').test(it.en);
+    if (ja && !en) errors.push(`${it.id}: 日本語に「${t.id}」の指示があるが英文にない（${it.ja}｜${it.en}）`);
+    if (t.both && en && !ja) errors.push(`${it.id}: 英文に「${t.id}」の指示があるが日本語にない（${it.en}｜${it.ja}）`);
+  }
+}
+// 動きの役割
+for (const it of dict) if (it.kind === 'motion' && !['main', 'aux', 'timing'].includes(it.role)) errors.push(`${it.id}: 動きの役割（main/aux/timing）がない`);
+// 演出プリセット
+const dps = read('public/data/direction_presets.json').presets;
+const budget = read('public/data/defaults.json').motionBudget.tiers[0];
+for (const p of dps) {
+  const items = p.motions.map((m) => dict.find((d) => d.id === m));
+  if (items.some((x) => x?.kind !== 'motion')) errors.push(`演出プリセット ${p.id}: 動きIDが不正`);
+  if (items.filter((x) => x?.role === 'main').length > budget.main) errors.push(`演出プリセット ${p.id}: 主動作が多い`);
+  if (items.filter((x) => x?.role === 'aux').length > 3) errors.push(`演出プリセット ${p.id}: 補助動作が多い`);
+  if (items.some((x) => x?.role === 'timing')) errors.push(`演出プリセット ${p.id}: 時間の指定は入れない`);
+  if (p.camera && dict.find((x) => x.id === p.camera)?.kind !== 'camera') errors.push(`演出プリセット ${p.id}: カメラIDが不正`);
+  for (const d of p.directions) if (dict.find((x) => x.id === d)?.kind !== 'direction') errors.push(`演出プリセット ${p.id}: 演出IDが不正 ${d}`);
+  const all = [...p.motions, p.camera, ...p.directions].filter(Boolean);
+  for (const a of all) for (const c of dict.find((x) => x.id === a)?.conflicts ?? []) if (all.includes(c)) errors.push(`演出プリセット ${p.id}: ${a} と ${c} が矛盾`);
+}
 const sv = read('public/data/services.json');
 const basisOk = new Set(sv.basisValues);
 const walk = (path, v) => {

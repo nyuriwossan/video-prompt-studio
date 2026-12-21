@@ -8,7 +8,7 @@ import { Fold, TextField, Thumb, Dialog, ask, fmtBytes, useAssetUrl } from './co
 import { ModeASteps } from './App';
 
 export const TYPE_JA: Record<MaterialType, string> = {
-  base: '基本立ち絵', three_view: '三面図', front: '正面', side: '側面', back: '背面', full_body: '全身', upper_body: '上半身', face: '顔アップ',
+  base: '基本立ち絵', three_view: '三面図・設定画（リファレンスシート）', front: '正面', side: '側面', back: '背面', full_body: '全身', upper_body: '上半身', face: '顔アップ',
   expression: '表情差分', pose: 'ポーズ差分', costume: '衣装・小物', background: '背景', group: '集合絵', storyboard: '絵コンテ（ラフ）',
   start_frame: '開始フレーム', end_frame: '終了フレーム', still_image: '静止画演出用', title_background: 'タイトル背景', other: 'その他',
 };
@@ -100,6 +100,18 @@ export function AssetsScreen() {
             ? '動かしたい構図そのもののイラストを1枚選んでください。顔と手がはっきりしていて、出力したい比率に近い絵が向いています。'
             : 'キャラクターの立ち絵・背景・開始フレームなどを登録します。'}
         </p>
+        <table className="spec" aria-label="素材の使い分け">
+          <tbody>
+            <tr>
+              <th>開始フレーム</th>
+              <td>動画の1コマ目として使う絵です。構図・ポーズ・背景が、動画の出発点になります。</td>
+            </tr>
+            <tr>
+              <th>三面図・設定画</th>
+              <td>キャラクターの顔・髪型・衣装を伝えるための資料です。1コマ目には使わず、Museの指示書では「外見の参照資料」として載せます。</td>
+            </tr>
+          </tbody>
+        </table>
         <div className="row actions">
           <button className="btn primary" disabled={busy} onClick={() => imgRef.current?.click()}>
             {busy ? '読み込み中…' : '画像を追加'}
@@ -343,7 +355,7 @@ function AssetDialog({ a, onClose }: { a: AssetRef; onClose: () => void }) {
               </option>
             ))}
           </select>
-          {a.type === 'three_view' && <small>三面図は設定資料として扱い、既定では生成に渡しません。開始フレームに使うと3人が同時に動く絵になることがあります。</small>}
+          {a.type === 'three_view' && <small>三面図・設定画は、キャラクターの見た目を伝える資料として使う素材です。動画の1コマ目にしたい構図は、開始フレームとして別に登録してください。</small>}
         </label>
         <label className="field">
           <span className="lbl">キャラクター</span>
@@ -358,7 +370,7 @@ function AssetDialog({ a, onClose }: { a: AssetRef; onClose: () => void }) {
         </label>
         <label className="row">
           <input type="checkbox" checked={a.usage === 'design_only'} onChange={(e) => set((x) => void (x.usage = e.target.checked ? 'design_only' : 'generation'))} />
-          <span>設定資料（生成には渡さない）</span>
+          <span>設定資料（開始フレームには使わない。Museの指示書では外見の参照資料として載せる）</span>
         </label>
         <Fold title="属性（衣装・場所・ポーズ・表情など）">
           <div className="stack">

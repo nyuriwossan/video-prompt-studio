@@ -44,6 +44,11 @@ export function fillJa(t: string, name: string): string {
   return t.replace(/\{名\}/g, name || '人物');
 }
 
+/** 文頭の代名詞・冠詞だけ小文字にする（固有名詞の名前は変えない） */
+function lowerLead(en: string): string {
+  return /^(She|He|Her|His|They|Their|The|A|An|Two)\b/.test(en) ? en[0].toLowerCase() + en.slice(1) : en;
+}
+
 const hasJa = (s: string) => /[\u3040-\u30ff\u3400-\u9fff\uff00-\uffef]/.test(s);
 
 /** 避けたいことの選択肢と、肯定文への言い換え（ネガティブ欄のないサービス向け） */
@@ -93,10 +98,21 @@ export function buildElements(p: Project, kb: KB, index: number): El[] {
   if (ctx.people === 1) els.push({ key: 'people', pri: 'P0', en: 'Only one character appears.', ja: `登場するのは${nameJa}1人だけ。` });
   else if (ctx.people > 1) els.push({ key: 'people', pri: 'P0', en: `Exactly ${ctx.people} characters appear.`, ja: `登場するのは${ctx.people}人だけ。` });
   else els.push({ key: 'people', pri: 'P0', en: 'No people appear in this shot.', ja: '人物は登場しない。' });
-  // P0：主な動き（選んだ動きすべて）
-  ctx.motions.forEach((m, i) =>
-    els.push({ key: `motion:${m.id}`, pri: 'P0', en: fillEn(m.en, pr), ja: (i === 0 && ctx.people ? `${nameJa}が` : '') + fillJa(m.ja, nameJa) }),
-  );
+  // P0：動き。主動作（選んだ順）→補助動作→時間の指定の順に並べる。主動作が2つ以上なら「まず〜、次に〜」
+  const mains = ctx.motions.filter((m) => m.role === 'main');
+  const rest = ctx.motions.filter((m) => m.role !== 'main');
+  const ordered = [...mains, ...rest];
+  ordered.forEach((m, i) => {
+    let en = fillEn(m.en, pr);
+    let ja = fillJa(m.ja, nameJa);
+    const mi = mains.indexOf(m);
+    if (mains.length > 1 && mi >= 0) {
+      const last = mi === mains.length - 1 && mains.length > 2;
+      en = (mi === 0 ? 'First, ' : last ? 'Finally, ' : 'Then, ') + lowerLead(en);
+      ja = (mi === 0 ? 'まず、' : last ? '最後に、' : '次に、') + (mi === 0 && ctx.people ? `${nameJa}が` : '') + ja;
+    } else if (i === 0 && ctx.people) ja = `${nameJa}が` + ja;
+    els.push({ key: `motion:${m.id}`, pri: 'P0', en, ja });
+  });
   // P0：開始・終了状態
   if (cut.endFrame?.assetId || cut.endFrame?.materialId)
     els.push({ key: 'end_state', pri: 'P0', en: 'The clip ends matching the end frame.', ja: '最後は終了フレームの状態で終える。' });
@@ -139,7 +155,23 @@ export function buildElements(p: Project, kb: KB, index: number): El[] {
     const m = p.plan.moods.v.join(', ');
     els.push({ key: 'moods', pri: 'P3', en: `Mood: ${m}.`, ja: `雰囲気：${p.plan.moods.v.join('、')}。`, untranslated: hasJa(m) });
   }
-  return els;
+  return dedupe(els);
+}
+
+/**
+ * 同じ意味の指示を1回にまとめる。英文がすでに出た要素の英文に含まれている要素は、日本語ごと外す
+ * （例：固定カメラ「Locked camera. The camera remains completely still.」と、避けたいこと「カメラが動く」の言い換え）。
+ * 日英は要素単位で一緒に残す・外すので、片方の言語にだけ残ることはない。
+ */
+export function dedupe(els: El[]): El[] {
+  const out: El[] = [];
+  const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
+  for (const e of els) {
+    const en = norm(e.en);
+    if (en && out.some((o) => norm(o.en).includes(en))) continue;
+    out.push(e);
+  }
+  return out;
 }
 
 /** 言い換えられなかった「避けたいこと」は、生成後の確認項目として本文の外に出す */

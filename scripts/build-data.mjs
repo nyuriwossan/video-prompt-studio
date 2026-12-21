@@ -25,6 +25,7 @@ for (const [kind, file] of kinds) {
       failureJa: it.failure_patterns,
       scope: it.scope,
       group: o.group ?? kind,
+      role: o.role ?? null,
       needs: o.needs ?? [],
       conflicts: o.conflicts ?? [],
       requires: o.requires ?? null,
@@ -34,7 +35,7 @@ for (const [kind, file] of kinds) {
   }
 }
 out('dictionary.json', { version: read('data/overlay/dictionary_overlay.json').version, items });
-for (const n of ['presets', 'timing', 'services', 'defaults', 'telop_styles', 'material_rules']) out(n + '.json', read(`data/overlay/${n}.json`));
+for (const n of ['presets', 'timing', 'services', 'defaults', 'telop_styles', 'material_rules', 'direction_presets', 'term_pairs']) out(n + '.json', read(`data/overlay/${n}.json`));
 out('data_meta.json', {
   builtAt: new Date().toISOString(),
   dictionary: items.length,

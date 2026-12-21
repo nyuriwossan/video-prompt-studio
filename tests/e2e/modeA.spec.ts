@@ -124,3 +124,50 @@ test('Undo・Redo', async ({ page }) => {
   await page.getByRole('button', { name: 'やり直す' }).click();
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('演出プリセット：まとめて設定し、元に戻すで適用前に戻る', async ({ page }) => {
+  await page.goto('/video-prompt-studio/staging/');
+  await page.getByRole('button', { name: /手持ちの画像を動かす/ }).click();
+  await tab(page, 'カット');
+  // 先に個別設定をしておく
+  await page.getByRole('group', { name: /^主動作/ }).first().getByRole('button', { name: /視線移動/ }).click();
+  const presets = page.getByRole('group', { name: 'おすすめの演出' });
+  await presets.getByRole('button', { name: '振り返り' }).click();
+  await expect(page.locator('.toast').filter({ hasText: '元に戻す' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /視線移動/ }).first()).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: /固定カメラ/ }).first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(presets.getByRole('button', { name: '振り返り' })).toHaveAttribute('aria-pressed', 'true');
+  await shot(page, '08-preset');
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(page.getByRole('button', { name: /視線移動/ }).first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /固定カメラ/ }).first()).toHaveAttribute('aria-pressed', 'false');
+  await expect(presets.getByRole('button', { name: '振り返り' })).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('かんたん表示では主動作は1つ、補助動作は複数', async ({ page }) => {
+  await page.goto('/video-prompt-studio/staging/');
+  await page.getByRole('button', { name: /手持ちの画像を動かす/ }).click();
+  await tab(page, 'カット');
+  const mains = page.locator('[role=group][aria-label^="主動作"]');
+  await mains.getByRole('button', { name: /視線移動/ }).click();
+  await mains.getByRole('button', { name: /笑顔・笑い/ }).click();
+  await expect(mains.getByRole('button', { name: /視線移動/ })).toHaveAttribute('aria-pressed', 'false');
+  await expect(mains.getByRole('button', { name: /笑顔・笑い/ })).toHaveAttribute('aria-pressed', 'true');
+  const auxs = page.locator('[role=group][aria-label^="補助動作"]');
+  await auxs.getByRole('button', { name: /瞬き・呼吸/ }).click();
+  await auxs.getByRole('button', { name: /髪の揺れ/ }).click();
+  await expect(auxs.getByRole('button', { name: /瞬き・呼吸/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(auxs.getByRole('button', { name: /髪の揺れ/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('時間の指定（詳細）')).toHaveCount(0);
+  await auxs.getByRole('button', { name: /衣装の揺れ/ }).click();
+  await expect(page.locator('.issue').filter({ hasText: '工房独自の設計上の目安' }).first()).toBeVisible();
+  await shot(page, '09-budget-warning');
+});
+
+test('素材画面に開始フレームと三面図・設定画の使い分けが出る', async ({ page }) => {
+  await page.goto('/video-prompt-studio/staging/');
+  await page.getByRole('button', { name: /手持ちの画像を動かす/ }).click();
+  const t = page.getByRole('table', { name: '素材の使い分け' });
+  await expect(t).toContainText('動画の1コマ目として使う絵');
+  await expect(t).toContainText('外見の参照資料');
+});

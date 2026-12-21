@@ -15,6 +15,30 @@ export interface DictItem {
   requires: string | null;
   status: 'unverified' | 'observed' | 'verified';
   evidenceJa: string;
+  /** 動きの役割（工房独自の設計上の分類）：主動作・補助動作・時間の指定。動き以外は null */
+  role: 'main' | 'aux' | 'timing' | null;
+}
+
+/** 初心者向けの演出プリセット（1カット用）。組み合わせとしての生成結果は未検証 */
+export interface DirectionPreset {
+  id: string;
+  nameJa: string;
+  descJa: string;
+  motions: string[];
+  camera?: string;
+  directions: string[];
+  speed?: 'slow' | 'normal' | 'fast';
+}
+export interface TermPair {
+  id: string;
+  ja: string;
+  en: string;
+  both: boolean;
+}
+export interface MotionBudgetTier {
+  maxSec: number | null;
+  main: number;
+  aux: number;
 }
 
 export interface PresetCut {
@@ -128,6 +152,8 @@ export interface KB {
   timing: any;
   materialRules: any;
   meta: any;
+  directionPresets: DirectionPreset[];
+  termPairs: TermPair[];
 }
 
 export function makeKB(raw: {
@@ -139,6 +165,8 @@ export function makeKB(raw: {
   timing: any;
   material_rules: any;
   data_meta: any;
+  direction_presets: any;
+  term_pairs: any;
 }): KB {
   const dict: DictItem[] = raw.dictionary.items;
   const services: Service[] = raw.services.services;
@@ -153,10 +181,12 @@ export function makeKB(raw: {
     timing: raw.timing,
     materialRules: raw.material_rules,
     meta: raw.data_meta,
+    directionPresets: raw.direction_presets.presets,
+    termPairs: raw.term_pairs.pairs,
   };
 }
 
-const FILES = ['dictionary', 'presets', 'services', 'defaults', 'telop_styles', 'timing', 'material_rules', 'data_meta'] as const;
+const FILES = ['dictionary', 'presets', 'services', 'defaults', 'telop_styles', 'timing', 'material_rules', 'data_meta', 'direction_presets', 'term_pairs'] as const;
 
 export async function loadKB(base = './data/'): Promise<KB> {
   const parts = await Promise.all(

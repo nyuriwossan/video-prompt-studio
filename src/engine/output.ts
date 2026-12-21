@@ -196,6 +196,15 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
     const n = frameName(p, r.assetId);
     if (n && n !== sf) files.push(`・${n}：参照（${r.role}）${r.characterId ? `／対象：${p.characters.find((x) => x.id === r.characterId)?.name ?? ''}` : ''}`);
   }
+  // 外見の参照資料：三面図・設定画（開始・終了フレームや参照に使っていないもの）
+  const used = new Set([c.startFrame?.assetId, c.endFrame?.assetId, ...c.refs.map((r) => r.assetId)]);
+  const sheets = p.assetRefs.filter(
+    (a) => a.kind === 'image' && !used.has(a.id) && (a.type === 'three_view' || a.usage === 'design_only') && (!a.characterId || c.subjects.includes(a.characterId)),
+  );
+  for (const a of sheets) {
+    const n = frameName(p, a.id);
+    if (n) files.push(`・${n}：外見の参照資料（${a.type === 'three_view' ? '三面図・設定画' : '設定資料'}）。キャラクターの顔・髪型・衣装を伝えるために添付します。動画の1コマ目として使う素材ではありません`);
+  }
   const allowed = valueOr(chara?.allowedChanges, kb.defaults.allowedChanges);
   const regen = valueOr(chara?.regenConditions, kb.defaults.regenConditions);
   const jaText = els.map((e) => e.ja).join('');
