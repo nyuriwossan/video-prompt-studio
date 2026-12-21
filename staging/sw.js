@@ -4,8 +4,8 @@
 //    同じオリジンの他の工房のキャッシュ・IndexedDB・localStorage には触れない。
 //  - 本番の SW は自分の配下の `staging/` へのリクエストに応答しない（検証版は自分の SW を持つ）。
 const ENV = "staging";
-const BUILD = "0.2.0-20261221160716";
-const FILES = ["assets/index-CRR9uoTb.js","assets/index-D-xKaVrw.css","data/data_meta.json","data/defaults.json","data/dictionary.json","data/direction_presets.json","data/material_rules.json","data/presets.json","data/services.json","data/telop_styles.json","data/term_pairs.json","data/timing.json","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-32.png","icons/icon-512.png","icons/icon-maskable-512.png","manifest.webmanifest"];
+const BUILD = "0.3.0-20261221225744";
+const FILES = ["assets/index-BVgUNVQS.js","assets/index-H1ge2a8E.css","data/data_meta.json","data/defaults.json","data/dictionary.json","data/direction_presets.json","data/material_rules.json","data/presets.json","data/services.json","data/style_phrases.json","data/style_presets.json","data/telop_styles.json","data/term_pairs.json","data/timing.json","icons/apple-touch-icon.png","icons/icon-192.png","icons/icon-32.png","icons/icon-512.png","icons/icon-maskable-512.png","manifest.webmanifest"];
 const PREFIX = `vps-${ENV}-`;
 const CACHE = PREFIX + BUILD;
 const SCOPE = new URL(self.registration.scope);
