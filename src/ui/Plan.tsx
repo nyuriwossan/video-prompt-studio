@@ -5,6 +5,7 @@ import { computeTimeline } from '../model/timeline';
 import { resolveAspect } from '../model/timeline';
 import { AutoSelect, TextField, Fold, ask } from './common';
 import { ModeASteps } from './App';
+import { StyleSection } from './Styles';
 import type { Aspect, SnsId } from '../model/types';
 
 export const PURPOSES = [
@@ -65,6 +66,7 @@ export function PlanScreen() {
         />
         {p.mode !== 'image' && <PresetPicker />}
       </div>
+      {p.mode !== 'image' && <StyleSection />}
       <div className="card stack">
         <h2>画風と雰囲気</h2>
         <TextField
@@ -168,7 +170,7 @@ function PresetPicker() {
           className="btn primary"
           onClick={async () => {
             if (p.cuts.length > 1 || p.telops.length || p.cuts.some((c) => c.startFrame?.assetId || c.results.length)) {
-              if (!(await ask(`「${preset?.nameJa}」の構成でカットを作り直します。次のものは消えます。\n\n${replaceLoss(p).map((x) => `・${x}`).join('\n')}\n\n画像と楽曲そのものは「素材」に残ります。1回の「元に戻す」で、消えたものも含めて元どおりに戻せます。`, '作り直す'))) return;
+              if (!(await ask(`「${preset?.nameJa}」の構成でカットを作り直します。次のものは消えます。\n\n${replaceLoss(p).map((x) => `・${x}`).join('\n')}\n\n画像と楽曲そのものは「素材」に残ります。1回の「元に戻す」で、消えたものも含めて元どおりに戻せます。${p.plan.style ? '\n\n選んでいる演出スタイルは、新しいカットに重ね直します。' : ''}`, '作り直す'))) return;
             }
             update((d) => applyPreset(d, kb, pick));
             toast(`「${preset?.nameJa}」でカットを作りました。尺は完成尺に比例して合わせています`);

@@ -40,12 +40,28 @@ for (const [kind, file] of kinds) {
   }
 }
 out('dictionary.json', { version: read('data/overlay/dictionary_overlay.json').version, items });
-for (const n of ['presets', 'timing', 'services', 'defaults', 'telop_styles', 'material_rules', 'direction_presets', 'term_pairs']) out(n + '.json', read(`data/overlay/${n}.json`));
+// 演出スタイル用に足した語彙（辞書61項目とは別枠）
+const phrases = read('data/overlay/style_phrases.json');
+out('style_phrases.json', {
+  version: phrases.version,
+  ai_verified: phrases.ai_verified,
+  items: phrases.items.map((x) => ({
+    id: x.id, kind: x.kind, nameJa: x.nameJa, category: x.category, en: x.en, ja: x.ja,
+    tipJa: '特定の場所や季節を含まない言い回しです。', failureJa: '開始フレームにない物や場所を前提にすると、指示と絵が食い違います。',
+    scope: 'common', group: x.kind === 'motion' ? (x.role === 'aux' ? 'motion_minor' : ['turn_around', 'st_turn_smile', 'st_turn_sharp', 'st_ready', 'st_pose'].includes(x.id) ? 'motion_major' : 'motion_minor') : x.kind,
+    role: x.role, jaSubject: x.jaSubject, minPeople: x.minPeople, ...(x.none ? { none: x.none } : {}),
+    needs: { st_turn_smile: ['side', 'back', 'face'], st_turn_sharp: ['side', 'back'], st_pose: ['full_body'], st_ready: ['full_body'], st_smile: ['face'], st_eyes_open_smile: ['face'], st_smile_to_serious: ['face', 'end_frame'], st_orbit: ['side'] }[x.id] ?? [],
+    conflicts: [], requires: null, status: 'unverified', evidenceJa: `演出スタイル資料の「${x.sourceJa}」をもとに工房で言い回しを作成（未検証）`, pack: 'style',
+  })),
+});
+for (const n of ['style_presets', 'presets', 'timing', 'services', 'defaults', 'telop_styles', 'material_rules', 'direction_presets', 'term_pairs']) out(n + '.json', read(`data/overlay/${n}.json`));
 out('data_meta.json', {
   builtAt: new Date().toISOString(),
   dictionary: items.length,
   presets: read('data/overlay/presets.json').presets.length,
   services: read('data/overlay/services.json').services.length,
+  styles: read('data/overlay/style_presets.json').styles.length,
+  stylePhrases: phrases.items.length,
   researchDate: '2026-12-20',
   museSupplementDate: '2026-12-21',
 });

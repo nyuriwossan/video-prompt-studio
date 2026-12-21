@@ -166,7 +166,8 @@ export function buildElements(p: Project, kb: KB, index: number): El[] {
       en = (mi === 0 ? 'First, ' : last ? 'Finally, ' : 'Then, ') + lowerLead(en);
       ja = (mi === 0 ? 'まず、' : last ? '最後に、' : '次に、') + ja;
     }
-    els.push({ key: `motion:${m.id}`, pri: 'P0', en, ja });
+    // 「振り返る。髪が揺れる」のあとに、髪の揺れをもう一度言わない
+    els.push({ key: `motion:${m.id}`, pri: 'P0', en, ja, sem: m.id === 'st_hair' || (m.id !== 'hair_sway' && /hair sway/i.test(en)) ? 'hair_sway' : undefined });
   });
   // P0：開始・終了状態
   if (cut.endFrame?.assetId || cut.endFrame?.materialId)

@@ -55,6 +55,8 @@ export function frameAt(tl: Timeline, t: number): Frame {
     const half = prev.transitionSec / 2;
     if (t < cur.start + half) cover = { color: fadeColor(prev.transition), a: Math.max(0, 1 - (t - cur.start) / half) };
   }
+  // 冒頭のフェードイン
+  if (tl.opening && t < tl.opening.sec) cover = { color: fadeColor(tl.opening.kind), a: Math.max(0, 1 - t / tl.opening.sec) };
   return { cur, next, mix, cover, prog };
 }
 

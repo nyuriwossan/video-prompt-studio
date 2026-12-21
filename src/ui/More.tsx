@@ -309,7 +309,7 @@ export function MoreScreen() {
         </Fold>
         <Fold title="データと調査の情報">
           <p className="sub">
-            辞書 {kb.meta?.dictionary ?? kb.dict.length} 項目・プリセット {kb.presets.length} 件・サービス {kb.services.length} 件。調査日 {kb.meta?.researchDate ?? '—'}、Muse補足 {kb.meta?.museSupplementDate ?? '—'}。
+            辞書 {kb.meta?.dictionary ?? kb.dict.length} 項目・構成プリセット {kb.presets.length} 件・演出スタイル {kb.styles.length} 件（未検証）・サービス {kb.services.length} 件。調査日 {kb.meta?.researchDate ?? '—'}、Muse補足 {kb.meta?.museSupplementDate ?? '—'}。
             各サービスの仕様は変わります。「未確認」は確認できていない項目で、推測の値は入れていません。
           </p>
         </Fold>

@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react';
 import type { KB } from './data/kb';
 import type { Mode, Project } from './model/types';
 import { createProject } from './model/defaults';
+import { migrateProject } from './model/migrate';
+import { PROJECT_VERSION } from './model/defaults';
 import { putProject, getProject, listProjects, deleteProject, lsGet, lsSet, lsDel, RevisionConflict, probeWritable, type ProjectMeta } from './storage/db';
 
 export type Screen = 'start' | 'plan' | 'assets' | 'compose' | 'cut' | 'output' | 'more';
@@ -285,6 +287,15 @@ export async function openProject(id: string) {
   if (!p) {
     toast('プロジェクトが見つかりません');
     return;
+  }
+  if (p.version !== PROJECT_VERSION) {
+    // 古い形式で保存されたプロジェクトは、開くときに移行する（保存は次に編集したとき）
+    const r = migrateProject(p);
+    if (!r.ok || !r.project) {
+      toast(r.error ?? 'このプロジェクトを開けません');
+      return;
+    }
+    p = { ...r.project, revision: p.revision };
   }
   baseRevision = p.revision;
   lastCoalesce = null;

@@ -5,6 +5,6 @@ export function kb(): KB {
   return makeKB({
     dictionary: read('dictionary'), presets: read('presets'), services: read('services'), defaults: read('defaults'),
     telop_styles: read('telop_styles'), timing: read('timing'), material_rules: read('material_rules'), data_meta: read('data_meta'),
-    direction_presets: read('direction_presets'), term_pairs: read('term_pairs'),
+    direction_presets: read('direction_presets'), term_pairs: read('term_pairs'), style_phrases: read('style_phrases'), style_presets: read('style_presets'),
   });
 }

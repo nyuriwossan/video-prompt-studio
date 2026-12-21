@@ -51,7 +51,7 @@
   },
   {
    "id": "hand",
-   "ja": "手(?!持ち)",
+   "ja": "(?<!相)手(?!持ち|前)",
    "en": "hand|finger|reach",
    "both": false
   },

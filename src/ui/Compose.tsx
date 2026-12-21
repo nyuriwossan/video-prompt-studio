@@ -61,9 +61,39 @@ export function ComposeScreen() {
           </button>
         </div>
         <TimelineStrip p={p} tl={tl} trial={trial} />
+        <div className="row">
+          <label className="field mini">
+            <span className="lbl">冒頭の入り方（編集で付ける）</span>
+            <select
+              aria-label="冒頭の入り方"
+              value={p.opening?.kind ?? ''}
+              onChange={(e) => update((d) => void (e.target.value ? (d.opening = { kind: e.target.value as 'fade_black', sec: d.opening?.sec ?? 0.5 }) : delete d.opening))}
+            >
+              <option value="">そのまま始める</option>
+              <option value="fade_black">黒からフェードイン</option>
+              <option value="fade_white">白からフェードイン</option>
+            </select>
+          </label>
+          {p.opening && (
+            <label className="field mini">
+              <span className="lbl">秒数</span>
+              <input type="number" aria-label="フェードインの秒数" min={0.1} max={5} step={0.1} value={p.opening.sec} onChange={(e) => update((d) => void (d.opening!.sec = Math.max(0.1, Math.min(5, Number(e.target.value) || 0.5))), { coalesce: 'opening' })} />
+            </label>
+          )}
+        </div>
+        {p.cuts.length > 1 && (
+          <div className="row">
+            <span className="sub grow">
+              演出スタイル：{p.plan.style && kb.styleById.has(p.plan.style.id) ? `${kb.styleById.get(p.plan.style.id)!.nameJa}（未検証の設計提案）` : 'なし'}
+            </span>
+            <button className="btn small" onClick={() => setScreen('plan')}>
+              {p.plan.style ? '変更・解除' : '選ぶ'}
+            </button>
+          </div>
+        )}
         {p.cuts.length <= 1 && p.mode === 'pv' && (
           <p className="sub">
-            「企画」で構成プリセットを選ぶと、カット割りをまとめて作れます。{' '}
+            「企画」で構成プリセットか演出スタイルを選ぶと、カット割りをまとめて作れます。{' '}
             <button className="btn small" onClick={() => setScreen('plan')}>
               企画へ
             </button>
@@ -199,7 +229,7 @@ function CutRow({ p, i, rc, trial, issueCount, onMove }: { p: Project; i: number
         <div className="row">
           <b>カット{i + 1}</b>
           <span className="sub">
-            {rc.start}〜{rc.end}秒
+            {rc.start}〜{rc.end}秒{c.look?.addedSec && rc.transition === 'dissolve' ? `（ディゾルブの重なり${rc.overlap}秒を含む）` : ''}
           </span>
           {trial && <span className="badge lock">試作</span>}
           {rc.priority === 'required' && <span className="badge">必須</span>}
@@ -236,7 +266,7 @@ function CutRow({ p, i, rc, trial, issueCount, onMove }: { p: Project; i: number
             </select>
           </label>
           <label className="field mini">
-            <span className="lbl">次への転換</span>
+            <span className="lbl">{i === p.cuts.length - 1 ? "終わり方" : "次への転換"}</span>
             <select aria-label={`カット${i + 1}の次への転換`} value={c.transitionOut.kind.m === 'set' ? c.transitionOut.kind.v : ''} onChange={(e) => setC((x) => void (x.transitionOut = { kind: e.target.value ? set(e.target.value as TransitionKind) : { m: 'auto' }, sec: x.transitionOut.sec }))}>
               <option value="">お任せ（カット）</option>
               {TRANS.map((t) => (

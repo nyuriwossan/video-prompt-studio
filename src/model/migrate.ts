@@ -11,7 +11,10 @@ export interface ImportResult {
 }
 
 /** 版ごとの移行関数（例: 1: (p) => { …; p.version = 2; return p; }） */
-const MIGRATIONS: Record<number, (p: any) => any> = {};
+const MIGRATIONS: Record<number, (p: any) => any> = {
+  // 1→2：追加項目はすべて省略できるので、内容は変えずに版だけ上げる
+  1: (p) => ({ ...p, version: 2 }),
+};
 
 export function migrateProject(raw: unknown): ImportResult {
   const warnings: string[] = [];

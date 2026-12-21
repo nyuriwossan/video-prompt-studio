@@ -3,7 +3,11 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const read = (p) => JSON.parse(readFileSync(new URL('../' + p, import.meta.url), 'utf8'));
 const errors = [];
 const warns = [];
-const dict = read('public/data/dictionary.json').items;
+const base = read('public/data/dictionary.json').items;
+const phrases = read('public/data/style_phrases.json');
+if (base.length !== 61) errors.push(`辞書の件数が61ではない: ${base.length}`);
+// 辞書61項目と、演出スタイル用に足した語彙を同じ規則で検査する
+const dict = [...base, ...phrases.items];
 const ids = new Set();
 for (const it of dict) {
   if (ids.has(it.id)) errors.push(`辞書ID重複: ${it.id}`);
@@ -40,6 +44,23 @@ for (const it of dict) {
     if (t.both && en && !ja) errors.push(`${it.id}: 英文に「${t.id}」の指示があるが日本語にない（${it.en}｜${it.ja}）`);
   }
 }
+// 人物なし・複数人の言い回し：日英の整合と、人物の語が残っていないこと
+for (const it of dict)
+  for (const v of ['none', 'multi']) {
+    const x = it[v];
+    if (!x) continue;
+    if (!x.en || !x.ja) errors.push(`${it.id}.${v}: 日英がそろっていない`);
+    for (const t of terms) {
+      const ja = new RegExp(t.ja).test(x.ja);
+      const en = new RegExp(t.en, 'i').test(x.en);
+      if ((ja && !en) || (t.both && en && !ja)) errors.push(`${it.id}.${v}: 「${t.id}」が片方の言語にしかない（${x.ja}｜${x.en}）`);
+    }
+    if (v === 'none' && (/\{/.test(x.en + x.ja) || /\b(face|hair|eyes|hands?|character)\b/i.test(x.en) || /顔|髪|瞳|衣装|人物/.test(x.ja))) errors.push(`${it.id}.none: 人物の語が入っている（${x.ja}｜${x.en}）`);
+  }
+for (const it of dict) {
+  if (/[\u3040-\u30ff\u3400-\u9fff]/.test(it.en)) errors.push(`${it.id}: 英文に日本語が混じっている`);
+  if (it.kind !== 'motion' && it.minPeople > 0 && !it.none) errors.push(`${it.id}: 人物なしのカットで使う言い回しがない`);
+}
 // 日本語の主語：「名が」を付ける項目は、本文の先頭に別の主語（〜が）がない
 for (const it of dict) {
   if (it.kind !== 'motion' || it.role === 'timing') continue;
@@ -66,6 +87,36 @@ for (const p of dps) {
   const all = [...p.motions, p.camera, ...p.directions].filter(Boolean);
   for (const a of all) for (const c of dict.find((x) => x.id === a)?.conflicts ?? []) if (all.includes(c)) errors.push(`演出プリセット ${p.id}: ${a} と ${c} が矛盾`);
 }
+// 演出スタイル
+const st = read('public/data/style_presets.json');
+const src = JSON.parse(readFileSync(new URL('../data/source/style_presets_sp01_sp20.json', import.meta.url), 'utf8')).items;
+const roles = ['hook', 'intro', 'develop', 'climax', 'afterglow'];
+const cats = new Set(st.categories.map((c) => c.id));
+const telopIds = new Set(read('public/data/telop_styles.json').styles.map((x) => x.id));
+if (st.ai_verified !== false || phrases.ai_verified !== false) errors.push('演出スタイル: ai_verified は false のままにする');
+if (st.styles.length !== 20) errors.push(`演出スタイルが20種ではない: ${st.styles.length}`);
+st.styles.forEach((x, k) => {
+  const e = (m) => errors.push(`${x.id}: ${m}`);
+  const o = src[k];
+  if (x.id !== o.id || x.nameJa !== o.name_ja) e('原本と並びが違う');
+  if (x.ai_verified !== false) e('ai_verified が false ではない');
+  if (x.recommendedSec !== o.recommended_duration_sec || x.minSec !== o.min_duration_sec) e('尺が原本と違う');
+  if (x.cuts.reduce((a, c) => a + c.ratioPct, 0) !== 100) e('尺比率の合計が100ではない');
+  if (!cats.has(x.category)) e(`分類が不正 ${x.category}`);
+  if (!telopIds.has(x.telopStyle)) e(`テロップのスタイルが不正 ${x.telopStyle}`);
+  x.cuts.forEach((c, i) => {
+    if (c.ratioPct !== o.cuts[i].ratio_pct || (c.people > 0) !== o.cuts[i].has_person) e(`カット${i + 1}の尺比率か人物の有無が原本と違う`);
+    if (!roles.includes(c.role)) e(`カット${i + 1}の役割が不正 ${c.role}`);
+    const pick = (ids, kind) => ids.map((id) => { const d = dict.find((y) => y.id === id); if (d?.kind !== kind) e(`カット${i + 1}のIDが不正 ${id}`); return d; }).filter(Boolean);
+    const ms = pick([...c.main, ...c.aux], 'motion');
+    const others = [...pick(c.directions, 'direction'), ...(c.camera ? pick([c.camera], 'camera') : [])];
+    if (c.aux.some((id) => dict.find((y) => y.id === id)?.role !== 'aux')) e(`カット${i + 1}の補助動作に補助でない動きがある`);
+    if (c.method === 'video' && !c.camera) e(`カット${i + 1}にカメラがない`);
+    if (c.directions.length > 2) e(`カット${i + 1}の演出が多い`);
+    for (const d of [...ms, ...others]) if (c.people < d.minPeople && !(c.people === 0 && d.none)) e(`カット${i + 1}：${c.people}人なのに「${d.nameJa}」がある`);
+    if (c.method === 'video' && !ms.length) e(`カット${i + 1}に動きがない`);
+  });
+});
 const sv = read('public/data/services.json');
 const basisOk = new Set(sv.basisValues);
 const walk = (path, v) => {
@@ -86,7 +137,7 @@ for (const s of sv.services) {
   walk(s.id, s);
 }
 mkdirSync(new URL('../reports/', import.meta.url), { recursive: true });
-const md = `# データ検証\n\n- 実行: ${new Date().toISOString()}\n- 辞書 ${dict.length}件・プリセット ${presets.length}件・サービス ${sv.services.length}件\n- 結果: ${errors.length ? 'FAIL' : 'PASS'}（エラー ${errors.length}・警告 ${warns.length}）\n\n${errors.map((e) => '- エラー: ' + e).join('\n')}\n${warns.map((e) => '- 警告: ' + e).join('\n')}\n`;
+const md = `# データ検証\n\n- 実行: ${new Date().toISOString()}\n- 辞書 ${base.length}件・追加の語彙 ${phrases.items.length}件・演出スタイル ${st.styles.length}件・プリセット ${presets.length}件・サービス ${sv.services.length}件\n- 結果: ${errors.length ? 'FAIL' : 'PASS'}（エラー ${errors.length}・警告 ${warns.length}）\n\n${errors.map((e) => '- エラー: ' + e).join('\n')}\n${warns.map((e) => '- 警告: ' + e).join('\n')}\n`;
 writeFileSync(new URL('../reports/data-validation.md', import.meta.url), md);
 console.log(`validate-data: errors ${errors.length}, warnings ${warns.length}`);
 for (const e of [...errors, ...warns]) console.log(' ', e);

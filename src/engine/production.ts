@@ -11,6 +11,7 @@ import { buildElements, afterChecks, cutContext, labelEn } from './elements';
 import { attachmentsForUnit, unitsOf, ATTACH_ROLE_JA, type Attachment } from './refs';
 import { suggestMaterials, toMake, imagePrompts, MATERIAL_JA, PRIORITY_JA } from './materials';
 import { motionBudgetFor } from './checks';
+import { styleEditNotes } from './style';
 import { materialPath } from '../storage/archive';
 import { APP_VERSION } from '../env';
 
@@ -285,7 +286,7 @@ export function editSpec(p: Project, kb: KB, tl: Timeline = computeTimeline(p, k
     return rs[rs.length - 1] ?? p.cuts[i].results[p.cuts[i].results.length - 1];
   };
   const cutsRows: unknown[][] = [
-    ['project_id', 'revision', 'cut_no', 'cut_id', 'method', 'start_sec', 'end_sec', 'duration_sec', 'file', 'gen_sec', 'use_in_sec', 'use_out_sec', 'transition', 'transition_sec', 'gen_audio', 'still_motion', 'generated_w', 'generated_h', 'generated_fps', 'final_w', 'final_h', 'final_fps', 'scale_ratio', 'upscaled', 'upscale_method', 'fps_conversion'],
+    ['project_id', 'revision', 'cut_no', 'cut_id', 'method', 'start_sec', 'end_sec', 'duration_sec', 'file', 'gen_sec', 'use_in_sec', 'use_out_sec', 'transition', 'transition_sec', 'gen_audio', 'still_motion', 'generated_w', 'generated_h', 'generated_fps', 'final_w', 'final_h', 'final_fps', 'scale_ratio', 'upscaled', 'upscale_method', 'fps_conversion', 'opening_fade', 'opening_fade_sec'],
   ];
   tl.cuts.forEach((c, i) => {
     const cut = p.cuts[i];
@@ -303,6 +304,7 @@ export function editSpec(p: Project, kb: KB, tl: Timeline = computeTimeline(p, k
       r?.delivered?.upscaled === undefined ? (ratio && Number(ratio) > 1 ? '要確認（拡大が必要）' : '') : r.delivered.upscaled ? 'yes' : 'no',
       r?.delivered?.upscaleMethod ?? '',
       gf && gf !== fps ? `${gf}fps → ${fps}fps` : gf ? 'なし' : '未記録',
+      i === 0 && tl.opening ? tl.opening.kind : '', i === 0 && tl.opening ? tl.opening.sec : '',
     ]);
   });
   const styles = kb.telopStyles;
@@ -333,6 +335,10 @@ export function editSpec(p: Project, kb: KB, tl: Timeline = computeTimeline(p, k
     const cut = p.cuts[i];
     md.push(`| ${i + 1} | ${METHOD_JA[c.method]}${c.method === 'still' ? `（${STILL_JA[valueOr(cut.stillMotion, 'zoom_in')]}）` : ''} | ${c.start} | ${c.end} | ${c.D} | ${c.method === 'video' ? `生成${c.unitHead ? '' : '（まとめて生成）'}` : file(cut.startFrame?.assetId) || '（未登録）'} | ${c.method === 'video' ? `${c.useIn}〜${c.useOut}秒` : '—'} | ${TRANS_JA[c.transition]}${c.transitionSec ? ` ${c.transitionSec}秒` : ''} | ${c.method === 'video' ? GEN_AUDIO_JA[c.genAudio] : '—'} |`);
   });
+  if (tl.opening) md.push('', `冒頭：${tl.opening.sec}秒かけて${tl.opening.kind === 'fade_white' ? '白' : '黒'}からフェードインする`);
+  if (tl.cuts.at(-1)?.transition.startsWith('fade')) md.push('', `終わり：最後の${tl.cuts.at(-1)!.transitionSec}秒で${tl.cuts.at(-1)!.transition === 'fade_white' ? '白' : '黒'}へフェードアウトする（カット表では、最後のカットの「次への転換」に書いている）`);
+  const styleNotes = styleEditNotes(p, kb);
+  if (styleNotes.length) md.push('', `## 後編集で実現する演出（演出スタイル「${kb.styleById.get(p.plan.style!.id)!.nameJa}」・未検証の設計提案）`, ...styleNotes.map((x) => `- ${x}`), '- ここに書いた演出は生成プロンプトに入れていない。編集で付ける');
   md.push('', '## BGM');
   if (a && audioAsset) {
     md.push(`- ファイル：${file(a.assetId)}`, `- 楽曲内の使用区間：${a.useFrom}〜${a.useTo}秒`, `- 完成映像上の開始位置：${a.bgmAt}秒`, `- フェード：イン${fadeIn}秒、アウト${fadeOut}秒`);
@@ -374,6 +380,7 @@ export function studioPlan(p: Project, kb: KB, tl: Timeline = computeTimeline(p,
     const what = c.method === 'video' ? `ショット${i + 1}の生成クリップ（${c.useIn}〜${c.useOut}秒を使う）` : `${file(cut.startFrame?.assetId) || '画像（未登録）'}（${c.method === 'still' ? '静止画' : 'タイトル背景'}）`;
     L.push(`| 映像1 | ${what} | ${c.start} | ${c.end} | ${c.transition === 'cut' ? '' : `次へ${TRANS_JA[c.transition]} ${c.transitionSec}秒`} |`);
   });
+  if (tl.opening) L.push(`| 効果 | 冒頭のフェードイン（${tl.opening.kind === 'fade_white' ? '白' : '黒'}から） | 0 | ${tl.opening.sec} | |`);
   p.telops.forEach((t, k) => L.push(`| テロップ | 「${t.text}」 | ${tl.telops[k].start} | ${tl.telops[k].end} | ${POS_JA[t.position]} |`));
   if (p.audio) {
     const a = p.audio;
@@ -438,6 +445,8 @@ export function productionDocs(p: Project, kb: KB): ProductionDocs {
   if (isSet(p.plan.styleNote)) L.push(`- 画風：${p.plan.styleNote.v}${p.plan.styleLocked ? '（固定）' : ''}`);
   const preset = isSet(p.plan.presetId) ? kb.presets.find((x) => x.id === p.plan.presetId.v) : undefined;
   if (preset) L.push(`- 構成：${preset.nameJa}（${preset.aimJa}）`);
+  const style = p.plan.style ? kb.styleById.get(p.plan.style.id) : undefined;
+  if (style) L.push(`- 演出スタイル：${style.nameJa}（${style.conceptJa}）。未検証の設計提案で、カメラ・補助動作・光などは各カットの生成プロンプトに、転換・テロップなどは編集指示書に反映済み`);
   L.push('', '## 3. キャラクター');
   for (const ch of p.characters) {
     if (!p.cuts.some((c) => c.subjects.includes(ch.id))) continue;
@@ -543,6 +552,7 @@ export function consultText(p: Project, kb: KB, purposeIds: string[], scope: 'st
   L.push('', '## 動画の概要', `- 完成尺：${tl.total}秒、比率：${resolveAspect(p)}、カット数：${tl.cuts.length}`, `- 出力先：${kb.serviceById.get(p.output.target)?.nameJa ?? p.output.target}`);
   if (isSet(p.plan.appeal)) L.push(`- 伝えたいこと：${p.plan.appeal.v}`);
   if (isSet(p.plan.styleNote)) L.push(`- 画風：${p.plan.styleNote.v}`);
+  if (p.plan.style && kb.styleById.has(p.plan.style.id)) L.push(`- 演出スタイル：${kb.styleById.get(p.plan.style.id)!.nameJa}（${kb.styleById.get(p.plan.style.id)!.conceptJa}・未検証の設計提案）`);
   if (include.characters) {
     L.push('', '## キャラクター');
     for (const ch of p.characters) L.push(`- ${ch.name || 'キャラクター'}：変えてはいけない要素 ${ch.mustKeep.filter((k) => k.text.trim()).map((k) => k.text.trim()).join('、') || '（なし）'}`);

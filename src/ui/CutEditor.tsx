@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { useStore, update, setScreen, toast, openCut } from '../store';
 import { computeTimeline, durationSpecFor, type Issue } from '../model/timeline';
 import { checkProject, ackKey, motionBudgetFor } from '../engine/checks';
-import { AVOID_PRESETS, labelJa } from '../engine/elements';
+import { AVOID_PRESETS, fitsPeople, labelJa } from '../engine/elements';
+import { isManual, LOOK_JA, LOOK_KEYS } from '../engine/style';
 import { STATUS_JA, type DictItem } from '../data/kb';
 import type { Cut, Field } from '../model/types';
 import { Chips, AutoSelect, AutoNumber, Fold, TextField, Thumb } from './common';
@@ -187,7 +188,10 @@ export function CutScreen() {
       if (c) fn(c);
     }, { coalesce: coalesce ? `${coalesce}:${cut.id}` : undefined });
   const arr = (f: Field<string[]>) => (f.m === 'set' ? f.v ?? [] : []);
-  const motions = kb.dict.filter((d) => d.kind === 'motion');
+  // 辞書61項目に、演出スタイル用に足した語彙を加える。人数に合わない項目は、選択中のものだけ出す
+  const people = cut.subjects.length;
+  const all = [...kb.dict, ...kb.phrases].filter((d) => fitsPeople(d, people) || (cut.motions.m === 'set' && cut.motions.v?.includes(d.id)) || cut.camera.v === d.id || (cut.directions.m === 'set' && cut.directions.v?.includes(d.id)));
+  const motions = all.filter((d) => d.kind === 'motion');
   const mainItems = motions.filter((d) => d.role === 'main');
   const auxItems = motions.filter((d) => d.role === 'aux');
   const timingItems = motions.filter((d) => d.role === 'timing');
@@ -221,10 +225,13 @@ export function CutScreen() {
     });
     toast(had ? `「${x.nameJa}」を適用しました。前の設定は「元に戻す（↶）」で戻せます` : `「${x.nameJa}」を適用しました`);
   };
-  const cameras = kb.dict.filter((d) => d.kind === 'camera');
-  const directions = kb.dict.filter((d) => d.kind === 'direction');
+  const cameras = all.filter((d) => d.kind === 'camera');
+  const directions = all.filter((d) => d.kind === 'direction');
   const chosen = (ids: string[]) => ids.map((id) => kb.byId.get(id)).filter(Boolean) as DictItem[];
   const freeAvoid = cut.avoid.filter((a) => !AVOID_PRESETS.some((x) => x.id === a));
+  const style = p.plan.style ? kb.styleById.get(p.plan.style.id) : undefined;
+  const byHand = style ? LOOK_KEYS.filter((k) => isManual(cut, k, kb)) : [];
+  const fromStyle = style ? LOOK_KEYS.filter((k) => cut.look?.applied && k in cut.look.applied && !byHand.includes(k)) : [];
   const { modelJa } = durationSpecFor(p, kb);
   const target = kb.serviceById.get(p.output.target);
 
@@ -253,6 +260,12 @@ export function CutScreen() {
         {multi && <span className="sub" style={{ fontSize: '0.9rem', fontWeight: 400 }}> {rc.start}〜{rc.end}秒・{rc.method === 'video' ? '動画生成' : rc.method === 'still' ? '静止画演出' : 'タイトルカード'}</span>}
       </h1>
       <IssueList issues={issues} cutId={cut.id} />
+      {style && (
+        <p className="sub">
+          演出スタイル「{style.nameJa}」（未検証の設計提案）：{fromStyle.length ? `${fromStyle.map((k) => LOOK_JA[k]).join('・')}に反映中。` : 'このカットへの反映なし。'}
+          {byHand.length > 0 && `手で変えた${byHand.map((k) => LOOK_JA[k]).join('・')}は、重ね直しや切り替えでも残ります。`}
+        </p>
+      )}
 
       {multi && (
         <section className="card stack">
@@ -322,12 +335,12 @@ export function CutScreen() {
           生成尺{budgetSec}秒の目安：主動作{budget.main}つ・補助動作{budget.aux}つまで（工房独自の設計上の目安で、生成AIの確定的な制約ではありません）。「観察あり」は実験で1回それらしく動いたもので、効果を保証するものではありません。
         </p>
         <h3 style={{ margin: '4px 0 0' }}>主動作{expert ? '（複数選ぶと、選んだ順に出力）' : '（1つ）'}</h3>
-        <small>このカットで見せたい動作です。選ばずに補助動作だけでも作れます。</small>
+        <small>このカットで見せたい動作です。選ばずに補助動作だけでも作れます。{people === 0 ? '人物のいないカットなので、場所と物の動きだけを出しています。' : people === 1 ? '二人・集団の動作は、「映る人物」で2人以上を選ぶと出ます。' : ''}</small>
         <DictChips
           items={mainItems}
           label="主動作"
           multi={expert}
-          more={{ title: '大きな動き・複数人物', categories: ['複数人物', 'アクション'] }}
+          more={people ? { title: '大きな動き・複数人物・追加の動作', categories: ['複数人物', 'アクション', ...new Set(kb.phrases.filter((d) => d.role === 'main').map((d) => d.category))] } : undefined}
           value={mainIds}
           onChange={(v) => setMotions(v, auxIds, timingIds)}
         />
@@ -346,7 +359,7 @@ export function CutScreen() {
 
       <section className="card stack">
         <h2>カメラ</h2>
-        <DictChips items={cameras} label="カメラ" more={{ title: 'その他のカメラワーク', categories: ['トラッキング', 'オービット', 'クレーン', 'フォーカス', '視点', '質感', 'アングル'] }} value={cut.camera.m === 'set' && cut.camera.v ? [cut.camera.v] : []} onChange={(v) => setCut((c) => void (c.camera = v[0] ? { m: 'set', v: v[0] } : { m: 'unset' }))} />
+        <DictChips items={cameras} label="カメラ" more={{ title: 'その他のカメラワーク', categories: ['トラッキング', 'オービット', 'クレーン', 'フォーカス', '視点', '質感', 'アングル', '場面を限定しない（追加）'] }} value={cut.camera.m === 'set' && cut.camera.v ? [cut.camera.v] : []} onChange={(v) => setCut((c) => void (c.camera = v[0] ? { m: 'set', v: v[0] } : { m: 'unset' }))} />
         <Notes items={chosen(cut.camera.m === 'set' && cut.camera.v ? [cut.camera.v] : [])} />
       </section>
 

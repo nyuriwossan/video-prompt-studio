@@ -37,6 +37,7 @@ export interface Plan {
   appeal: Field<string>;
   title?: string;
   credits?: string;
+  style?: StyleChoice;
 }
 
 export interface KeepItem {
@@ -126,6 +127,34 @@ export interface ResultLog {
   delivered?: MeasuredVideo & { upscaled?: boolean; upscaleMethod?: string };
 }
 
+/** 演出スタイルが受け持つ項目（どう見せるか）。aux は補助動作の一覧 */
+export interface LookValues {
+  camera?: Field<string>;
+  aux?: string[];
+  directions?: Field<string[]>;
+  speed?: Field<'slow' | 'normal' | 'fast'>;
+  transition?: { kind: Field<TransitionKind>; sec: number };
+  stillMotion?: Field<'none' | 'zoom_in' | 'zoom_out' | 'pan_left' | 'pan_right'>;
+}
+export type LookKey = keyof LookValues;
+
+/**
+ * 見せ方の値がどこから来たかの記録（手動編集を項目ごとに守るため）。今の値と違えば、手で変えたとみなす。
+ * 記録がない項目は、値が入っていれば手動とみなす（この機能より前に作ったカットも守られる）。
+ */
+export interface CutLook {
+  /** 構成プリセットが入れた値 */
+  preset?: LookValues;
+  /** 演出スタイルが入れた値 */
+  applied?: LookValues;
+  /** 演出スタイルを重ねる直前の値（解除すると戻る） */
+  base?: LookValues;
+  /** 手で変えたと分かっている項目 */
+  manual?: LookKey[];
+  /** ディゾルブの重なり分として尺に足した秒数（次のカットの開始と完成尺を変えないため） */
+  addedSec?: number;
+}
+
 export interface Cut {
   id: string;
   label?: string;
@@ -163,6 +192,7 @@ export interface Cut {
   freeEn?: string;
   sfx?: string;
   results: ResultLog[];
+  look?: CutLook;
 }
 
 export interface Telop {
@@ -178,6 +208,21 @@ export interface Telop {
   position: 'top_safe' | 'center' | 'lower_safe';
   offsetPct: number;
   styleId: Field<TelopStyleId>;
+  /** 演出スタイルが入れた見た目と、その前の値 */
+  look?: { applied?: Field<TelopStyleId>; base?: Field<TelopStyleId>; manual?: boolean };
+}
+
+/** 冒頭の入り方（1カット目のフェードイン）。編集で付ける */
+export interface Opening {
+  kind: 'fade_black' | 'fade_white';
+  sec: number;
+}
+
+/** 選んでいる演出スタイル。overlay=今のカットに重ねた／base=スタイルの5カットから作った */
+export interface StyleChoice {
+  id: string;
+  mode: 'overlay' | 'base';
+  openingApplied?: Opening;
 }
 
 export interface Marker {
@@ -272,6 +317,7 @@ export interface Project {
   assetRefs: AssetRef[];
   audio?: AudioTrack;
   cuts: Cut[];
+  opening?: Opening;
   telops: Telop[];
   materialPlan: MaterialItem[];
   production: { trialCutIds: Field<string[]> };

@@ -37,6 +37,20 @@ const result = z.object({
   delivered: z.object({ width: z.number().int().positive().optional(), height: z.number().int().positive().optional(), fps: num.positive().max(240).optional(), upscaled: z.boolean().optional(), upscaleMethod: z.string().max(200).optional() }).optional(),
 });
 
+const transition = z.object({ kind: field(z.enum(['cut', 'dissolve', 'fade_black', 'fade_white'])), sec: num.min(0).max(10) });
+const stillMotion = field(z.enum(['none', 'zoom_in', 'zoom_out', 'pan_left', 'pan_right']));
+const speed = field(z.enum(['slow', 'normal', 'fast']));
+const lookValues = z.object({
+  camera: field(z.string().max(60)).optional(),
+  aux: z.array(z.string().max(60)).max(20).optional(),
+  directions: field(z.array(z.string().max(60)).max(20)).optional(),
+  speed: speed.optional(),
+  transition: transition.optional(),
+  stillMotion: stillMotion.optional(),
+});
+const telopStyle = field(z.enum(['standard', 'band', 'title', 'subtle']));
+const opening = z.object({ kind: z.enum(['fade_black', 'fade_white']), sec: num.min(0).max(5) });
+
 export const cutSchema = z.object({
   id,
   label: z.string().max(200).optional(),
@@ -46,8 +60,8 @@ export const cutSchema = z.object({
   genSec: field(num.min(0.1).max(600)),
   useIn: field(num.min(0).max(600)),
   genUnitId: z.string().max(80).optional(),
-  stillMotion: field(z.enum(['none', 'zoom_in', 'zoom_out', 'pan_left', 'pan_right'])),
-  transitionOut: z.object({ kind: field(z.enum(['cut', 'dissolve', 'fade_black', 'fade_white'])), sec: num.min(0).max(10) }),
+  stillMotion,
+  transitionOut: transition,
   priority: field(z.enum(['required', 'optional'])),
   maxAttempts: field(z.number().int().min(1).max(20)),
   fallback: field(z.enum(['still', 'drop', 'none'])),
@@ -61,13 +75,20 @@ export const cutSchema = z.object({
   actors: z.record(z.string().max(60), z.string().max(80)).optional(),
   camera: field(z.string().max(60)),
   directions: field(z.array(z.string().max(60)).max(20)),
-  speed: field(z.enum(['slow', 'normal', 'fast'])),
+  speed,
   beats: z.array(z.object({ from: num, to: num, textJa: z.string().max(2000), textEn: z.string().max(2000).optional(), assetId: id.optional() })).max(50).optional(),
   avoid: z.array(z.string().max(500)).max(50),
   freeJa: z.string().max(5000).optional(),
   freeEn: z.string().max(5000).optional(),
   sfx: z.string().max(1000).optional(),
   results: z.array(result).max(500),
+  look: z.object({
+    preset: lookValues.optional(),
+    applied: lookValues.optional(),
+    base: lookValues.optional(),
+    manual: z.array(z.enum(['camera', 'aux', 'directions', 'speed', 'transition', 'stillMotion'])).max(10).optional(),
+    addedSec: num.min(0).max(10).optional(),
+  }).optional(),
 });
 
 export const projectSchema = z.object({
@@ -92,6 +113,7 @@ export const projectSchema = z.object({
     appeal: field(z.string().max(1000)),
     title: z.string().max(200).optional(),
     credits: z.string().max(1000).optional(),
+    style: z.object({ id: z.string().max(20), mode: z.enum(['overlay', 'base']), openingApplied: opening.optional() }).optional(),
   }),
   characters: z.array(z.object({
     id,
@@ -139,6 +161,7 @@ export const projectSchema = z.object({
     syncPoints: z.array(z.object({ id, markerId: id, cutId: id })).max(200),
   }).optional(),
   cuts: z.array(cutSchema).min(1).max(200),
+  opening: opening.optional(),
   telops: z.array(z.object({
     id,
     text: z.string().max(500),
@@ -147,7 +170,8 @@ export const projectSchema = z.object({
     anchorCutId: id.optional(),
     position: z.enum(['top_safe', 'center', 'lower_safe']),
     offsetPct: num.min(-50).max(50),
-    styleId: field(z.enum(['standard', 'band', 'title', 'subtle'])),
+    styleId: telopStyle,
+    look: z.object({ applied: telopStyle.optional(), base: telopStyle.optional(), manual: z.boolean().optional() }).optional(),
   })).max(200),
   materialPlan: z.array(z.object({
     id,

@@ -25,6 +25,54 @@ export interface DictItem {
   none?: { en: string; ja: string };
   /** 2人以上のカットで使う言い回し */
   multi?: { en: string; ja: string };
+  /** 演出スタイル用に足した語彙（辞書61項目とは別枠） */
+  pack?: 'style';
+}
+
+/** 演出スタイル（SP01〜SP20）。「どう見せるか」を受け持つ。全種未検証 */
+export interface StyleCut {
+  role: string;
+  labelJa: string;
+  ratioPct: number;
+  people: number;
+  /** 1人のカットで映る人物の番号（省略時は1人目） */
+  who?: number;
+  shot: string;
+  method: 'video' | 'still';
+  stillMotion?: 'none' | 'zoom_in' | 'zoom_out' | 'pan_left' | 'pan_right';
+  main: string[];
+  aux: string[];
+  directions: string[];
+  camera?: string;
+  transition: 'cut' | 'dissolve' | 'fade_black' | 'fade_white';
+  transitionSec?: number;
+}
+export interface StylePreset {
+  id: string;
+  nameJa: string;
+  nameEn: string;
+  category: string;
+  sourceGenreJa: string;
+  conceptJa: string;
+  suitableJa: string;
+  emotionsJa: string;
+  recommendedSec: number;
+  minSec: number;
+  aspect: string;
+  speed: 'slow' | 'normal' | 'fast';
+  telopStyle: 'standard' | 'band' | 'title' | 'subtle';
+  opening: { kind: 'fade_black' | 'fade_white'; sec: number } | null;
+  needPeople: number;
+  cuts: StyleCut[];
+  telops: { cut: number; text: string }[];
+  /** 後編集で実現する演出（編集指示書に載せる。生成プロンプトには入れない） */
+  edit: { telopJa: string; musicSyncJa: string; notesJa: string[] };
+  materialsJa: string;
+  failureJa: string;
+  cautionJa: string;
+  differenceJa?: string;
+  ai_verified: false;
+  evidenceJa: string;
 }
 
 /** 初心者向けの演出プリセット（1カット用）。組み合わせとしての生成結果は未検証 */
@@ -152,7 +200,13 @@ export interface Defaults {
 }
 
 export interface KB {
+  /** 辞書61項目 */
   dict: DictItem[];
+  /** 演出スタイル用に足した語彙 */
+  phrases: DictItem[];
+  styles: StylePreset[];
+  styleById: Map<string, StylePreset>;
+  styleCategories: { id: string; nameJa: string }[];
   byId: Map<string, DictItem>;
   presets: Preset[];
   services: Service[];
@@ -177,12 +231,20 @@ export function makeKB(raw: {
   data_meta: any;
   direction_presets: any;
   term_pairs: any;
+  style_phrases: any;
+  style_presets: any;
 }): KB {
   const dict: DictItem[] = raw.dictionary.items;
+  const phrases: DictItem[] = raw.style_phrases.items;
+  const styles: StylePreset[] = raw.style_presets.styles;
   const services: Service[] = raw.services.services;
   return {
     dict,
-    byId: new Map(dict.map((d) => [d.id, d])),
+    phrases,
+    styles,
+    styleById: new Map(styles.map((x) => [x.id, x])),
+    styleCategories: raw.style_presets.categories,
+    byId: new Map([...dict, ...phrases].map((d) => [d.id, d])),
     presets: raw.presets.presets,
     services,
     serviceById: new Map(services.map((s) => [s.id, s])),
@@ -196,7 +258,7 @@ export function makeKB(raw: {
   };
 }
 
-const FILES = ['dictionary', 'presets', 'services', 'defaults', 'telop_styles', 'timing', 'material_rules', 'data_meta', 'direction_presets', 'term_pairs'] as const;
+const FILES = ['dictionary', 'presets', 'services', 'defaults', 'telop_styles', 'timing', 'material_rules', 'data_meta', 'direction_presets', 'term_pairs', 'style_phrases', 'style_presets'] as const;
 
 export async function loadKB(base = './data/'): Promise<KB> {
   const parts = await Promise.all(

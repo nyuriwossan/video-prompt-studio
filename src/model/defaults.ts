@@ -2,7 +2,8 @@
 import type { Character, Cut, Field, Mode, Project } from './types';
 import { APP_VERSION } from '../env';
 
-export const PROJECT_VERSION = 1;
+/** 版2：演出スタイル・だれの動作か・冒頭のフェードインを追加（項目の追加だけ。版1の内容はそのまま） */
+export const PROJECT_VERSION = 2;
 
 export function uid(prefix: string): string {
   const r = crypto.getRandomValues(new Uint8Array(6));

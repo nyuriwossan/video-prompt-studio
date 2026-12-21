@@ -102,7 +102,7 @@ export function defaultGenSec(D: number, p: Project, kb: KB): { G: number; issue
     issues.push({
       level: 'warning',
       code: 'MUSE_LONG_UNVERIFIED',
-      msg: `Museで${maxObs}秒を超える生成は未確認です（${maxObs}秒は上限ではなく、実験で生成できた最長の長さです）。`,
+      msg: `生成尺が${ms(D)}秒です。Museでの生成を工房の実践検証で確認できているのは${maxObs}秒までです（公式の上限ではなく、確認済みの範囲です）。このまま依頼することも、カットを分けることもできます。`,
       options: [`このカットを${parts}つ（約${ms(D / parts)}秒ずつ）に分ける`, `${ms(D)}秒のまま依頼し、生成できなかった場合に分ける`],
     });
     return { G: ms(D), issues };
@@ -260,6 +260,8 @@ export interface Timeline {
   /** 生成単位の数（動画生成の回数の目安） */
   genCount: number;
   bgm?: { at: number; from: number; len: number };
+  /** 冒頭のフェードイン */
+  opening?: { kind: 'fade_black' | 'fade_white'; sec: number };
   issues: Issue[];
 }
 
@@ -371,7 +373,8 @@ export function computeTimeline(p: Project, kb: KB): Timeline {
     }
   }
   const genCount = new Set(cuts.filter((c) => c.method === 'video').map((c) => c.unitId)).size;
-  return { cuts, total, telops, genCount, bgm, issues };
+  const opening = p.opening && p.opening.sec > 0 && cuts.length ? { kind: p.opening.kind, sec: ms(Math.min(p.opening.sec, cuts[0].D)) } : undefined;
+  return { cuts, total, telops, genCount, bgm, opening, issues };
 }
 
 /** 秒を「0:12.500」の形にする */

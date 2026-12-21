@@ -5,6 +5,7 @@ import type { Cut, Project, ShotSize, Telop } from '../model/types';
 import { createCut, isSet, set, uid, valueOr } from '../model/defaults';
 import { computeTimeline, ms } from '../model/timeline';
 import { suggestMaterials } from './materials';
+import { orderMotions, overlayStyle, recordPresetLook, releaseStyle } from './style';
 
 const STEP = 0.5;
 const MIN_CUT = 1;
@@ -34,7 +35,7 @@ export function scaleDurations(durs: number[], total: number, step = STEP, min =
   return out.map((u) => ms(u * step));
 }
 
-function telopText(kind: string, p: Project): string {
+export function telopText(kind: string, p: Project): string {
   if (kind === '名前') return p.characters[0]?.name?.trim() || '（名前）';
   if (kind === 'タイトル') return p.plan.title?.trim() || '（タイトル）';
   return `（${kind}）`;
@@ -63,11 +64,12 @@ export function expandPreset(p: Project, kb: KB, presetId: string, totalSec?: nu
       durationSec: durs[i],
       subjects: pc.people === 0 ? [] : p.characters.slice(0, need).map((x) => x.id),
       shotSize: set(pc.shot as ShotSize),
-      motions: pc.motions.filter(known).length ? set(pc.motions.filter(known)) : { m: 'unset' },
+      motions: pc.motions.filter(known).length ? set(orderMotions(pc.motions.filter(known), kb)) : { m: 'unset' },
       camera: known(pc.camera) ? set(pc.camera!) : { m: 'unset' },
       directions: pc.directions.filter(known).length ? set(pc.directions.filter(known)) : { m: 'unset' },
     });
     if (pc.method === 'still' || pc.method === 'title' || pc.method === 'video') c.method = set(pc.method);
+    recordPresetLook(c, kb);
     if (pc.telop) {
       const inset = kb.defaults.telop?.insetSec ?? 0.3;
       telops.push({
@@ -116,6 +118,8 @@ export function afterReplaceCuts(p: Project, kb: KB): void {
 /** プリセットを適用する（既存のカットとテロップを置き換える） */
 export function applyPreset(p: Project, kb: KB, presetId: string): void {
   const total = isSet(p.plan.durationSec) ? p.plan.durationSec.v : undefined;
+  const style = p.plan.style?.id;
+  releaseStyle(p, kb);
   const { cuts, telops } = expandPreset(p, kb, presetId, total);
   p.plan.presetId = set(presetId);
   if (!total) p.plan.durationSec = set(kb.presets.find((x) => x.id === presetId)!.baseDurationSec);
@@ -123,6 +127,8 @@ export function applyPreset(p: Project, kb: KB, presetId: string): void {
   p.telops = telops;
   if (p.audio) p.audio.syncPoints = [];
   p.production.trialCutIds = { m: 'auto' };
+  // 選んでいる演出スタイルは、新しいカットに重ね直す
+  if (style && kb.styleById.has(style)) overlayStyle(p, kb, style);
   afterReplaceCuts(p, kb);
 }
 
@@ -218,6 +224,8 @@ export function syncIssues(p: Project, kb: KB): { cutId: string; label: string; 
 export function cutsFromMarkers(p: Project, kb: KB): void {
   const a = p.audio;
   if (!a) throw new Error('楽曲が登録されていません');
+  const style = p.plan.style?.id;
+  releaseStyle(p, kb);
   const len = ms(a.useTo - a.useFrom);
   const pts = a.markers
     .filter((m) => m.status === 'confirmed')
@@ -241,6 +249,8 @@ export function cutsFromMarkers(p: Project, kb: KB): void {
     .filter((x) => !!x.cutId) as { id: string; markerId: string; cutId: string }[];
   p.plan.durationSec = set(len);
   p.production.trialCutIds = { m: 'auto' };
+  // 選んでいる演出スタイルは、新しいカットに重ね直す
+  if (style && kb.styleById.has(style)) overlayStyle(p, kb, style);
   afterReplaceCuts(p, kb);
 }
 
