@@ -29,6 +29,10 @@ for (const [kind, file] of kinds) {
       jaSubject: o.jaSubject ?? 'ga',
       needs: o.needs ?? [],
       conflicts: o.conflicts ?? [],
+      // 必要な人数。英文に人物の差し込みがあれば1人以上
+      minPeople: o.minPeople ?? (/\{[SsPpo]\}/.test(o.en ?? it.example_en) || o.none ? 1 : 0),
+      ...(o.none ? { none: o.none } : {}),
+      ...(o.multi ? { multi: o.multi } : {}),
       requires: o.requires ?? null,
       status: o.status ?? 'unverified',
       evidenceJa: o.evidence ?? it.evidence_note,

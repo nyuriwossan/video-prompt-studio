@@ -227,7 +227,7 @@ function pixai(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: string[],
 function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: string[], base: any): CutOutput {
   const c = p.cuts[rc.index];
   const svc = kb.serviceById.get('muse');
-  const chara = p.characters.find((x) => x.id === c.subjects[0]);
+  const { chars } = cutContext(p, kb, rc.index);
   const aspect = resolveAspect(p);
   const files: string[] = [];
   const sf = frameName(p, c.startFrame?.assetId);
@@ -241,8 +241,6 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
     const who = r.characterId ? p.characters.find((x) => x.id === r.characterId)?.name?.trim() : '';
     files.push(`・${n}：${refRoleJa(r.role, a?.type)}${who ? `（対象：${who}）` : ''}。${REF_PURPOSE_JA[r.role] ?? '参照のために添付します'}。動画の1コマ目として使う素材ではありません`);
   }
-  const allowed = valueOr(chara?.allowedChanges, kb.defaults.allowedChanges);
-  const regen = valueOr(chara?.regenConditions, kb.defaults.regenConditions);
   const jaText = els.map((e) => e.ja).join('');
   const enRef = p.output.museEnglishReference ? els.map((e) => e.en).join(' ') : '';
   const lines: string[] = [];
@@ -270,14 +268,15 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
   lines.push('', '## 生成の指示', jaText);
   if (c.beats?.length) lines.push('', '### 時間の区切り', ...c.beats.map((b) => `- ${b.from}-${b.to}秒：${b.textJa}`));
   if (enRef) lines.push('', '### 参考：英語の指示（意味は上の日本語と同じ）', enRef);
-  lines.push('', '## キャラクター');
-  if (chara) {
-    lines.push(`- 名前：${chara.name || '（未入力）'}`);
-    const keep = chara.mustKeep.filter((k) => k.text.trim());
+  if (!chars.length) lines.push('', '## 登場人物', '- なし（人物のいないカット）', '- 再生成を検討する条件：人物が描かれる、場所や物の形が大きく崩れる');
+  for (const ch of chars) {
+    lines.push('', chars.length > 1 ? `## キャラクター：${ch.name || '（名前未入力）'}` : '## キャラクター');
+    if (chars.length === 1) lines.push(`- 名前：${ch.name || '（未入力）'}`);
+    const keep = ch.mustKeep.filter((k) => k.text.trim());
     if (keep.length) lines.push(`- 変えてはいけない要素：${keep.map((k) => k.text.trim()).join('、')}`);
+    lines.push(`- 許容できる変化：${valueOr(ch.allowedChanges, kb.defaults.allowedChanges).join('、')}`);
+    lines.push(`- 再生成を検討する条件：${valueOr(ch.regenConditions, kb.defaults.regenConditions).join('、')}`);
   }
-  lines.push(`- 許容できる変化：${allowed.join('、')}`);
-  lines.push(`- 再生成を検討する条件：${regen.join('、')}`);
   lines.push('', '## 音声', `- ${GEN_AUDIO_JA[rc.genAudio]}。生成直後のクリップには、無音を指示しても音声が付くことがあるため、納品前に確認してください`);
   lines.push('', '## 試行と費用');
   lines.push(`- 最大試行回数：${rc.maxAttempts}回。これは試行回数の上限であり、自動で再生成してよいという許可ではありません。再生成する前に、崩れた箇所と理由を伝えて利用者の確認を取ってください`);

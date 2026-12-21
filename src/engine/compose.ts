@@ -4,6 +4,7 @@ import type { KB, Preset } from '../data/kb';
 import type { Cut, Project, ShotSize, Telop } from '../model/types';
 import { createCut, isSet, set, uid, valueOr } from '../model/defaults';
 import { computeTimeline, ms } from '../model/timeline';
+import { suggestMaterials } from './materials';
 
 const STEP = 0.5;
 const MIN_CUT = 1;
@@ -52,14 +53,15 @@ export function expandPreset(p: Project, kb: KB, presetId: string, totalSec?: nu
     total,
   );
   const known = (id?: string) => !!id && kb.byId.has(id);
-  const chara = p.characters[0];
   const telops: Telop[] = [];
   const cuts = preset.cuts.map((pc, i) => {
+    // 二人・集団の動作があるカットは、必要な人数を割り当てる（登録が足りなければ、足りないことを checks が知らせる）
+    const need = Math.max(1, ...pc.motions.map((m) => kb.byId.get(m)?.minPeople ?? 1));
     const c = createCut({
       role: pc.role,
       label: pc.noteJa,
       durationSec: durs[i],
-      subjects: chara ? [chara.id] : [],
+      subjects: pc.people === 0 ? [] : p.characters.slice(0, need).map((x) => x.id),
       shotSize: set(pc.shot as ShotSize),
       motions: pc.motions.filter(known).length ? set(pc.motions.filter(known)) : { m: 'unset' },
       camera: known(pc.camera) ? set(pc.camera!) : { m: 'unset' },
@@ -84,6 +86,33 @@ export function expandPreset(p: Project, kb: KB, presetId: string, totalSec?: nu
   return { cuts, telops };
 }
 
+/** カットを作り直すと消えるもの（確認画面に出す）。画像と楽曲そのものは「素材」に残る */
+export function replaceLoss(p: Project): string[] {
+  const out: string[] = [];
+  const frames = p.cuts.reduce((a, c) => a + (c.startFrame?.assetId ? 1 : 0) + (c.endFrame?.assetId ? 1 : 0), 0);
+  const refs = p.cuts.reduce((a, c) => a + c.refs.length, 0);
+  const results = p.cuts.reduce((a, c) => a + c.results.length, 0);
+  const free = p.cuts.filter((c) => c.freeJa?.trim() || c.freeEn?.trim() || c.beats?.length || c.avoid.length).length;
+  const mats = p.materialPlan.filter((m) => m.scope === 'cut' && m.manual).length;
+  out.push(`カット${p.cuts.length}個の設定（尺・動き・カメラ・映る人物など）`);
+  if (p.telops.length) out.push(`テロップ${p.telops.length}個`);
+  if (frames) out.push(`開始・終了フレームの割り当て${frames}か所`);
+  if (refs) out.push(`カットごとの参照資料の割り当て${refs}か所`);
+  if (free) out.push(`自由入力・時間の区切り・避けたいこと（${free}カット分）`);
+  if (results) out.push(`結果の記録${results}件`);
+  if (p.audio?.syncPoints.length) out.push(`楽曲の同期点${p.audio.syncPoints.length}か所`);
+  if (mats) out.push(`カットごとの必要素材に付けた状態${mats}件`);
+  return out;
+}
+
+/** カットを作り直したあとの後始末：なくなったカットを指す必要素材・許可・同期点を残さない */
+export function afterReplaceCuts(p: Project, kb: KB): void {
+  const ids = new Set(p.cuts.map((c) => c.id));
+  if (p.materialPlan.length) p.materialPlan = suggestMaterials({ ...p, materialPlan: p.materialPlan.filter((m) => m.scope === 'shared') }, kb);
+  p.output.allowOverLimit = p.output.allowOverLimit.filter((id) => ids.has(id));
+  p.acks = p.acks.filter((k) => k.endsWith(':-') || ids.has(k.slice(k.lastIndexOf(':') + 1)));
+}
+
 /** プリセットを適用する（既存のカットとテロップを置き換える） */
 export function applyPreset(p: Project, kb: KB, presetId: string): void {
   const total = isSet(p.plan.durationSec) ? p.plan.durationSec.v : undefined;
@@ -94,6 +123,7 @@ export function applyPreset(p: Project, kb: KB, presetId: string): void {
   p.telops = telops;
   if (p.audio) p.audio.syncPoints = [];
   p.production.trialCutIds = { m: 'auto' };
+  afterReplaceCuts(p, kb);
 }
 
 /** 各カットの尺を、合計が企画の尺（または指定値）になるよう比例で揃える。重なり（ディゾルブ）も考慮する */
@@ -210,7 +240,8 @@ export function cutsFromMarkers(p: Project, kb: KB): void {
     .map((x, i) => ({ id: uid('sp'), markerId: x.m.id, cutId: cuts[i + 1]?.id }))
     .filter((x) => !!x.cutId) as { id: string; markerId: string; cutId: string }[];
   p.plan.durationSec = set(len);
-  void kb;
+  p.production.trialCutIds = { m: 'auto' };
+  afterReplaceCuts(p, kb);
 }
 
 /** カットの複製（結果記録は引き継がない） */

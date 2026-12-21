@@ -1,6 +1,6 @@
 {
- "version": "0.3.0",
- "note": "原本（data/source）を変更せずに足す情報。{S}{s}{P}{p}{o}は英文の主語・所有格・目的語、{名}は日本語の人物名。status: observed は実験で1回以上それらしく動いたもの（効果は断定しない）。 role: main（主動作）/aux（補助動作）/timing（時間の指定）は工房独自の設計上の分類。 jaSubject: 日本語で人物名をどう付けるか（ga=「名が」既定／no=「名の」／none=付けない）。",
+ "version": "0.4.0",
+ "note": "原本（data/source）を変更せずに足す情報。{S}{s}{P}{p}{o}は英文の主語・所有格・目的語、{名}は日本語の人物名。status: observed は実験で1回以上それらしく動いたもの（効果は断定しない）。 role: main（主動作）/aux（補助動作）/timing（時間の指定）は工房独自の設計上の分類。 jaSubject: 日本語で人物名をどう付けるか（ga=「名が」既定／no=「名の」／none=付けない）。 none: 人物なしのカットで使う言い回し／multi: 2人以上で使う言い回し／minPeople: その動作に必要な人数（省略時は、英文に人物の差し込みがあれば1）。",
  "items": {
   "blink_breathing": {
    "group": "motion_minor",
@@ -140,7 +140,8 @@
     "group"
    ],
    "role": "main",
-   "jaSubject": "none"
+   "jaSubject": "none",
+   "minPeople": 2
   },
   "group_scene": {
    "group": "motion_major",
@@ -148,7 +149,8 @@
     "group"
    ],
    "role": "main",
-   "jaSubject": "none"
+   "jaSubject": "none",
+   "minPeople": 3
   },
   "duration_seconds": {
    "group": "timing",
@@ -210,32 +212,64 @@
    "en": "Slow zoom in from a medium shot to a close-up of {p} face.",
    "needs": [
     "face"
-   ]
+   ],
+   "none": {
+    "en": "Slow zoom in toward the main subject.",
+    "ja": "主役へゆっくりズームイン。"
+   }
   },
   "zoom_out": {
-   "en": "Slow zoom out revealing the whole room around {o}."
+   "en": "Slow zoom out revealing the whole room around {o}.",
+   "none": {
+    "en": "Slow zoom out, gradually revealing the whole place.",
+    "ja": "ゆっくりズームアウトし、場所の全体が見えてくる。"
+   }
   },
   "tilt": {
    "en": "Slow tilt up from {p} feet to {p} face.",
    "needs": [
     "full_body"
-   ]
+   ],
+   "none": {
+    "en": "Slow tilt up from the bottom of the scene to the top.",
+    "ja": "場面の下から上へゆっくりチルトアップ。"
+   }
   },
   "dolly_in": {
    "en": "Slow dolly in toward {o}, background parallax shifting gently.",
    "ja": "{名}へゆっくりドリーイン。背景が穏やかに視差でずれる。",
    "status": "observed",
-   "evidence": "EXP-03（Muse・1回）：ゆっくりしたドリーインに追従"
+   "evidence": "EXP-03（Muse・1回）：ゆっくりしたドリーインに追従",
+   "none": {
+    "en": "Slow dolly in, background parallax shifting gently.",
+    "ja": "ゆっくりドリーイン。背景が穏やかに視差でずれる。"
+   }
   },
   "dolly_out": {
    "en": "Dolly out slowly as {s} stands alone in the hall.",
-   "ja": "ホールに一人立つ{名}からゆっくりドリーアウト。"
+   "ja": "ホールに一人立つ{名}からゆっくりドリーアウト。",
+   "none": {
+    "en": "Slow dolly out, gradually revealing more of the place.",
+    "ja": "ゆっくりドリーアウトし、周りの様子が少しずつ見えてくる。"
+   },
+   "multi": {
+    "en": "Dolly out slowly, revealing the space around them.",
+    "ja": "{名}からゆっくりドリーアウトし、周りの様子が見えてくる。"
+   }
   },
   "tracking": {
    "en": "Tracking shot following {o} as {s} walks down the corridor.",
    "ja": "廊下を歩く{名}を追うトラッキングショット。",
    "status": "observed",
-   "evidence": "EXP-04（Muse・1回）：トラッキングは控えめだった"
+   "evidence": "EXP-04（Muse・1回）：トラッキングは控えめだった",
+   "none": {
+    "en": "Tracking shot gliding slowly through the place.",
+    "ja": "場所の中をゆっくり進むトラッキングショット。"
+   },
+   "multi": {
+    "en": "Tracking shot following them at a steady distance.",
+    "ja": "{名}を一定の距離で追うトラッキングショット。"
+   }
   },
   "orbit": {
    "en": "Slow orbit around {o}, revealing {p} profile and then {p} back.",
@@ -243,52 +277,112 @@
    "needs": [
     "side",
     "back"
-   ]
+   ],
+   "none": {
+    "en": "Slow orbit around the main object.",
+    "ja": "主役の物の周りをゆっくりオービット。"
+   },
+   "multi": {
+    "en": "Slow orbit around them.",
+    "ja": "{名}の周りをゆっくりオービット。"
+   }
   },
   "focus_pull": {
    "en": "Rack focus from the flowers in the foreground to {p} face behind them.",
-   "ja": "前景の花から、奥の{名}の顔へフォーカス移動。"
+   "ja": "前景の花から、奥の{名}の顔へフォーカス移動。",
+   "none": {
+    "en": "Rack focus from the foreground to the main object behind it.",
+    "ja": "手前から、奥の主役の物へフォーカス移動。"
+   }
   },
   "low_angle": {
    "en": "Low-angle shot looking up at {o} against the sky.",
-   "ja": "空を背に{名}を見上げるローアングル。"
+   "ja": "空を背に{名}を見上げるローアングル。",
+   "none": {
+    "en": "Low-angle shot looking up at the main object.",
+    "ja": "主役の物を見上げるローアングル。"
+   },
+   "multi": {
+    "en": "Low-angle shot looking up at them against the sky.",
+    "ja": "空を背に{名}を見上げるローアングル。"
+   }
   },
   "crash_zoom": {
    "en": "Quick crash zoom into {p} surprised face.",
    "needs": [
     "face"
-   ]
+   ],
+   "none": {
+    "en": "Quick crash zoom toward the main object.",
+    "ja": "主役の物へ素早いクラッシュズーム。"
+   }
   },
   "slow_motion": {
    "en": "Slow motion: petals drift past {p} face, hair floating gently.",
    "conflicts": [
     "time_passage"
-   ]
+   ],
+   "none": {
+    "en": "Slow motion: small details in the scene drift gently.",
+    "ja": "スローモーション。場面の細かなものが柔らかく漂う。"
+   }
   },
   "lighting_change": {
-   "en": "Warm sunlight gradually brightens {p} face as clouds pass."
+   "en": "Warm sunlight gradually brightens {p} face as clouds pass.",
+   "none": {
+    "en": "Warm sunlight gradually brightens the scene as clouds pass.",
+    "ja": "雲が過ぎ、温かな陽光が徐々に場面を明るくする。"
+   }
   },
   "petals": {
    "en": "Cherry blossom petals fluttering through the air around {o}.",
-   "ja": "桜の花びらが{名}の周りを舞う。"
+   "ja": "桜の花びらが{名}の周りを舞う。",
+   "none": {
+    "en": "Cherry blossom petals fluttering through the air.",
+    "ja": "桜の花びらが空中を舞う。"
+   }
   },
   "depth_of_field": {
-   "en": "Shallow depth of field, background softly blurred, focus on {p} eyes."
+   "en": "Shallow depth of field, background softly blurred, focus on {p} eyes.",
+   "none": {
+    "en": "Shallow depth of field, background softly blurred, focus on the main object.",
+    "ja": "浅い被写界深度。背景は柔らかくぼけ、主役の物にピント。"
+   }
   },
   "motion_blur": {
-   "en": "Motion blur on {p} swinging sword, {p} face remains sharp."
+   "en": "Motion blur on {p} swinging sword, {p} face remains sharp.",
+   "none": {
+    "en": "Subtle motion blur on fast-moving parts of the scene.",
+    "ja": "場面の中の速く動く部分にわずかなモーションブラー。"
+   }
   },
   "wind": {
-   "en": "A fresh breeze lifts {p} hair and the curtains behind {o}."
+   "en": "A fresh breeze lifts {p} hair and the curtains behind {o}.",
+   "none": {
+    "en": "A fresh breeze moves through the scene.",
+    "ja": "爽やかな風が場面を吹き抜ける。"
+   }
   },
   "lens_flare": {
-   "en": "Backlit by the setting sun, gentle lens flare, rim light on {p} hair."
+   "en": "Backlit by the setting sun, gentle lens flare, rim light on {p} hair.",
+   "none": {
+    "en": "Backlit by the setting sun, gentle lens flare.",
+    "ja": "夕日の逆光。穏やかなレンズフレア。"
+   }
   },
   "sparkle": {
-   "en": "Sunlight sparkles on the water surface behind {o}."
+   "en": "Sunlight sparkles on the water surface behind {o}.",
+   "none": {
+    "en": "Sunlight sparkles on the water surface.",
+    "ja": "水面に陽光がきらめく。"
+   }
   },
   "vignette": {
-   "en": "Soft vignette darkening the corners, focus drawn to {p} face."
+   "en": "Soft vignette darkening the corners, focus drawn to {p} face.",
+   "none": {
+    "en": "Soft vignette darkening the corners, drawing focus to the center.",
+    "ja": "四隅が柔らかく暗くなるビネット。視線は中央へ。"
+   }
   },
   "locked": {
    "conflicts": [
@@ -317,6 +411,24 @@
   "style_consistency": {
    "status": "observed",
    "evidence": "EXP-01〜06（Muse・各1回）：画風維持の明記で画風が保たれた"
+  },
+  "high_angle": {
+   "none": {
+    "en": "High-angle shot looking down over the place.",
+    "ja": "場所を見下ろすハイアングル。"
+   }
+  },
+  "pov": {
+   "none": {
+    "en": "First-person POV moving forward along the path.",
+    "ja": "道を前へ進む一人称視点。"
+   }
+  },
+  "snow": {
+   "none": {
+    "en": "Soft snow falling slowly through the cold air.",
+    "ja": "柔らかな雪が、冷たい空気の中をゆっくり降る。"
+   }
   }
  }
 }

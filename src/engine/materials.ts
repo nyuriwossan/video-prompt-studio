@@ -193,6 +193,7 @@ export function imagePrompts(p: Project, kb: KB, items: MaterialItem[]): ImagePr
       shot ? `画角：${SHOT_JA[shot]}。` : '',
       style ? `画風：${style}。` : '',
       `比率：${item.scope === 'shared' ? '素材に合う比率（立ち絵は縦長）' : aspect}。`,
+      c && !c.subjects.length ? '人物は描かず、場所と物だけを描く。' : '',
       '画像の中に文字は入れない。',
     ].join('');
     const enParts = [
@@ -201,6 +202,7 @@ export function imagePrompts(p: Project, kb: KB, items: MaterialItem[]): ImagePr
       keep.filter((k) => !/[\u3040-\u30ff\u3400-\u9fff]/.test(k)).join(', '),
       shot ? SHOT_EN[shot] : '',
       style && !/[\u3040-\u30ff\u3400-\u9fff]/.test(style) ? style : '',
+      c && !c.subjects.length ? 'scenery and objects only, no people' : '',
       item.scope === 'cut' ? `aspect ratio ${aspect}` : '',
       'no text, no letters, no watermark',
     ].filter(Boolean);

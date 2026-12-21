@@ -7,7 +7,7 @@ import type { KB, Service } from '../data/kb';
 import type { MaterialItem, Project } from '../model/types';
 import { computeTimeline, resolveAspect, fmtTime, ms, type Timeline, type TimelineCut, type Issue } from '../model/timeline';
 import { isSet, valueOr } from '../model/defaults';
-import { buildElements, afterChecks, cutContext } from './elements';
+import { buildElements, afterChecks, cutContext, labelEn } from './elements';
 import { attachmentsForUnit, unitsOf, ATTACH_ROLE_JA, type Attachment } from './refs';
 import { suggestMaterials, toMake, imagePrompts, MATERIAL_JA, PRIORITY_JA } from './materials';
 import { motionBudgetFor } from './checks';
@@ -155,7 +155,7 @@ function nameJa(p: Project, id?: string) {
 }
 function nameEn(p: Project, id?: string) {
   const ch = p.characters.find((x) => x.id === id);
-  return ch?.nameEn?.trim() || (ch?.pronoun === 'he' ? 'the man' : ch?.pronoun === 'she' ? 'the woman' : 'the character');
+  return ch ? labelEn(p, ch) : 'the character';
 }
 
 /**

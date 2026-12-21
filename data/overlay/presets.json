@@ -338,7 +338,8 @@
      "shot": "wide",
      "motions": [],
      "directions": [],
-     "camera": "crane"
+     "camera": "crane",
+     "people": 0
     },
     {
      "role": "intro",
@@ -347,7 +348,8 @@
      "motions": [],
      "directions": [],
      "camera": "pan",
-     "noteJa": "世界"
+     "noteJa": "世界",
+     "people": 0
     },
     {
      "role": "intro",
@@ -471,7 +473,8 @@
      "shot": "wide",
      "motions": [],
      "directions": [],
-     "camera": "crane"
+     "camera": "crane",
+     "people": 0
     },
     {
      "role": "intro",
@@ -479,7 +482,8 @@
      "shot": "wide",
      "motions": [],
      "directions": [],
-     "camera": "dolly_in"
+     "camera": "dolly_in",
+     "people": 0
     },
     {
      "role": "develop",
@@ -489,7 +493,8 @@
      "directions": [
       "light_particles"
      ],
-     "camera": "locked"
+     "camera": "locked",
+     "people": 0
     },
     {
      "role": "develop",
@@ -508,7 +513,8 @@
      "shot": "detail",
      "motions": [],
      "directions": [],
-     "camera": "focus_pull"
+     "camera": "focus_pull",
+     "people": 0
     },
     {
      "role": "afterglow",
@@ -518,7 +524,8 @@
      "directions": [
       "fog"
      ],
-     "camera": "dolly_out"
+     "camera": "dolly_out",
+     "people": 0
     }
    ],
    "notesJa": "カメラはゆっくりしたドリー／パン中心、人物の動作は最小",
@@ -546,7 +553,8 @@
       "fog"
      ],
      "camera": "crane",
-     "noteJa": "夜明け"
+     "noteJa": "夜明け",
+     "people": 0
     },
     {
      "role": "develop",
@@ -555,7 +563,8 @@
      "motions": [],
      "directions": [],
      "camera": "pan",
-     "noteJa": "夜明け"
+     "noteJa": "夜明け",
+     "people": 0
     },
     {
      "role": "develop",
@@ -566,7 +575,8 @@
       "lighting_change"
      ],
      "camera": "dolly_in",
-     "noteJa": "夜明け"
+     "noteJa": "夜明け",
+     "people": 0
     },
     {
      "role": "develop",
@@ -577,7 +587,8 @@
       "sparkle"
      ],
      "camera": "locked",
-     "noteJa": "昼"
+     "noteJa": "昼",
+     "people": 0
     },
     {
      "role": "develop",
@@ -586,7 +597,8 @@
      "motions": [],
      "directions": [],
      "camera": "tracking",
-     "noteJa": "昼"
+     "noteJa": "昼",
+     "people": 0
     },
     {
      "role": "develop",
@@ -595,7 +607,8 @@
      "motions": [],
      "directions": [],
      "camera": "dolly_out",
-     "noteJa": "昼"
+     "noteJa": "昼",
+     "people": 0
     },
     {
      "role": "develop",
@@ -606,7 +619,8 @@
       "lens_flare"
      ],
      "camera": "pan",
-     "noteJa": "夕"
+     "noteJa": "夕",
+     "people": 0
     },
     {
      "role": "develop",
@@ -617,7 +631,8 @@
       "time_passage"
      ],
      "camera": "locked",
-     "noteJa": "夕"
+     "noteJa": "夕",
+     "people": 0
     },
     {
      "role": "develop",
@@ -628,7 +643,8 @@
       "color_grade"
      ],
      "camera": "dolly_in",
-     "noteJa": "夕"
+     "noteJa": "夕",
+     "people": 0
     },
     {
      "role": "develop",
@@ -639,7 +655,8 @@
       "light_particles"
      ],
      "camera": "crane",
-     "noteJa": "夜"
+     "noteJa": "夜",
+     "people": 0
     },
     {
      "role": "develop",
@@ -650,7 +667,8 @@
       "rain"
      ],
      "camera": "locked",
-     "noteJa": "夜"
+     "noteJa": "夜",
+     "people": 0
     },
     {
      "role": "afterglow",
@@ -659,7 +677,8 @@
      "motions": [],
      "directions": [],
      "camera": "dolly_out",
-     "noteJa": "夜・余韻"
+     "noteJa": "夜・余韻",
+     "people": 0
     }
    ],
    "notesJa": "色調の文言は章ごとに変え、画風の文言は共通で固定",
@@ -800,7 +819,8 @@
      "motions": [],
      "directions": [],
      "camera": "crane",
-     "noteJa": "イントロ"
+     "noteJa": "イントロ",
+     "people": 0
     },
     {
      "role": "intro",
@@ -910,7 +930,8 @@
       "light_particles"
      ],
      "camera": "pan",
-     "noteJa": "間奏"
+     "noteJa": "間奏",
+     "people": 0
     },
     {
      "role": "develop",
@@ -962,7 +983,8 @@
       "light_particles"
      ],
      "camera": "crane",
-     "noteJa": "世界の象徴"
+     "noteJa": "世界の象徴",
+     "people": 0
     },
     {
      "role": "intro",
@@ -1214,7 +1236,8 @@
       "lighting_change"
      ],
      "camera": "locked",
-     "noteJa": "窓辺の光"
+     "noteJa": "窓辺の光",
+     "people": 0
     },
     {
      "role": "intro",

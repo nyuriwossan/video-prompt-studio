@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, update, toast, setScreen } from '../store';
 import { getAsset } from '../storage/db';
 import { analyzeAudioBlob, beatGrid, bpmFromTaps, loudnessPeaks, readMusicStudio, musicImportMarkers, snapToBeat, type MusicImport } from '../engine/music';
-import { alignToSyncPoints, cutsFromMarkers, songToVideo } from '../engine/compose';
+import { alignToSyncPoints, cutsFromMarkers, replaceLoss, songToVideo } from '../engine/compose';
 import { computeTimeline, ms } from '../model/timeline';
 import { uid, set } from '../model/defaults';
 import type { AudioTrack, Marker, Project } from '../model/types';
@@ -221,7 +221,7 @@ export function MusicPanel() {
               className="btn"
               onClick={async () => {
                 const n = a.markers.filter((m) => m.status === 'confirmed').length;
-                if (!(await ask(`確定したマーカー${n}個の位置でカットを割ります。今のカットは置き換わります（元に戻すで戻せます）。`, 'カットを割る'))) return;
+                if (!(await ask(`確定したマーカー${n}個の位置でカットを割り直します。次のものは消えます。\n\n${replaceLoss(p).filter((x) => !x.startsWith('楽曲の同期点')).map((x) => `・${x}`).join('\n')}\n\n同期点は新しいカットに付け直します。画像と楽曲そのものは「素材」に残ります。1回の「元に戻す」で元どおりに戻せます。`, 'カットを割る'))) return;
                 update((d) => cutsFromMarkers(d, kb));
                 toast('マーカーでカットを割りました');
               }}

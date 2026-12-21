@@ -67,6 +67,40 @@ function motionBudgetNeed(kb: KB, mains: number): number | null {
   return i === 0 ? null : (tiers[i - 1].maxSec ?? 0) + 1;
 }
 
+/**
+ * 映る人数と、動作・カメラ・演出の食い違い。選んだ項目だけを調べる（自由入力の文章は判定できない）。
+ * 人数が合わない項目は出力に入れず、ここでエラーとして知らせる。
+ */
+export function peopleIssues(p: Project, kb: KB, index: number): Issue[] {
+  const ctx = cutContext(p, kb, index);
+  const cut = p.cuts[index];
+  const out: Issue[] = [];
+  const n = (k: string) => `カット${index + 1}：${k}`;
+  const names = (xs: { nameJa: string }[]) => xs.map((x) => `「${x.nameJa}」`).join('');
+  if (ctx.people === 0) {
+    if (ctx.blocked.length)
+      out.push({
+        level: 'error',
+        code: 'PEOPLE_NONE',
+        cutId: cut.id,
+        msg: n(`映る人物がいないのに、人物の動作${names(ctx.blocked)}が選ばれています。食い違う指示になるため、出力には入れていません。`),
+        options: ['「映る人物」でキャラクターを選ぶ', `${names(ctx.blocked)}を外す`],
+      });
+    const who = cut.refs.filter((r) => ['identity', 'outfit', 'expression'].includes(r.role));
+    if (who.length) out.push({ level: 'warning', code: 'PEOPLE_NONE_REF', cutId: cut.id, msg: n('映る人物がいないのに、人物の参照資料が付いています。人物が描かれる原因になることがあります。'), options: ['参照資料を外す', '「映る人物」でキャラクターを選ぶ'] });
+  } else if (ctx.blocked.length) {
+    const need = Math.max(...ctx.blocked.map((d) => d.minPeople));
+    out.push({
+      level: 'error',
+      code: 'PEOPLE_FEW',
+      cutId: cut.id,
+      msg: n(`映る人物が${ctx.people}人なのに、${need}人以上の動作${names(ctx.blocked)}が選ばれています。食い違う指示になるため、出力には入れていません。`),
+      options: [`「映る人物」で${need}人以上を選ぶ（足りない場合は「素材」で人物を追加する）`, `${names(ctx.blocked)}を外す`],
+    });
+  }
+  return out;
+}
+
 export function checkProject(p: Project, kb: KB): Issue[] {
   const tl = computeTimeline(p, kb);
   const issues: Issue[] = [...tl.issues];
@@ -78,6 +112,7 @@ export function checkProject(p: Project, kb: KB): Issue[] {
     const n = (k: string) => `カット${i + 1}：${k}`;
     const major = ctx.motions.filter((m) => m.group === 'motion_major');
     issues.push(...motionBudgetIssues(p, kb, i, rc?.method === 'video' && rc.G !== null ? rc.G : cut.durationSec));
+    if (rc?.method === 'video') issues.push(...peopleIssues(p, kb, i));
     if (ctx.directions.length > 2)
       issues.push({ level: 'warning', code: 'TOO_MANY_DIRECTIONS', cutId: cut.id, msg: n(`演出が${ctx.directions.length}つあります。2つまでが目安です（設計上の目安）。`), options: ['演出を2つまでに絞る'] });
     if (ctx.camera && major.length && ctx.camera.id !== 'locked')
@@ -130,8 +165,7 @@ export function checkProject(p: Project, kb: KB): Issue[] {
     const enTarget = !['muse', 'generic_ja'].includes(p.output.target);
     if (enTarget) {
       const ja = /[\u3040-\u30ff\u3400-\u9fff]/;
-      const chara = ctx.chara;
-      const jaKeep = chara?.mustKeep.some((k) => ja.test(k.text));
+      const jaKeep = ctx.chars.some((c) => c.mustKeep.some((k) => ja.test(k.text)));
       if (cut.freeJa?.trim() || jaKeep || (cut.freeEn && ja.test(cut.freeEn)))
         issues.push({ level: 'warning', code: 'JA_IN_EN', cutId: cut.id, msg: n('英語のプロンプトに日本語（自由入力・固定要素）が入ります。工房は翻訳できないため、英語で書き直すか、AI相談で英訳を頼んでください。') });
     }

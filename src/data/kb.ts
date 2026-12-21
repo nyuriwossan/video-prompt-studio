@@ -19,6 +19,12 @@ export interface DictItem {
   role: 'main' | 'aux' | 'timing' | null;
   /** 日本語で人物名をどう付けるか：ga=「名が」／no=「名の」／none=付けない */
   jaSubject: 'ga' | 'no' | 'none';
+  /** この項目に必要な人数（0=人物がいなくても使える） */
+  minPeople: number;
+  /** 人物なしのカットで使う言い回し（人物の語を含まない） */
+  none?: { en: string; ja: string };
+  /** 2人以上のカットで使う言い回し */
+  multi?: { en: string; ja: string };
 }
 
 /** 初心者向けの演出プリセット（1カット用）。組み合わせとしての生成結果は未検証 */
@@ -53,6 +59,8 @@ export interface PresetCut {
   method?: string;
   telop?: string;
   noteJa?: string;
+  /** 0=人物なし（風景・物だけのカット） */
+  people?: number;
 }
 export interface Preset {
   id: string;

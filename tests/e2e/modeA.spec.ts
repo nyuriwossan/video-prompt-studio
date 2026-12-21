@@ -131,7 +131,7 @@ test('演出プリセット：まとめて設定し、元に戻すで適用前�
   await tab(page, 'カット');
   // 先に個別設定をしておく
   await page.getByRole('group', { name: /^主動作/ }).first().getByRole('button', { name: /視線移動/ }).click();
-  const presets = page.getByRole('group', { name: 'おすすめの演出' });
+  const presets = page.getByRole('group', { name: '1カットの演出例' });
   await presets.getByRole('button', { name: '振り返り' }).click();
   await expect(page.locator('.toast').filter({ hasText: '元に戻す' })).toBeVisible();
   await expect(page.getByRole('button', { name: /視線移動/ }).first()).toHaveAttribute('aria-pressed', 'false');
@@ -186,7 +186,7 @@ test('画像2枚（単独イラスト＋リファレンスシート）→ Muse�
   await shot(page, '10-two-images');
 
   await tab(page, 'カット');
-  await page.getByRole('group', { name: 'おすすめの演出' }).getByRole('button', { name: '静かな佇まい' }).click();
+  await page.getByRole('group', { name: '1カットの演出例' }).getByRole('button', { name: '静かな佇まい' }).click();
   await tab(page, '出力');
   await page.getByRole('radio', { name: /^Muse（/ }).click();
   const brief = (await page.locator('.out').first().textContent()) ?? '';

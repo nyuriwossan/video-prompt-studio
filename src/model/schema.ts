@@ -58,6 +58,7 @@ export const cutSchema = z.object({
   refs: z.array(z.object({ assetId: id, role: z.enum(['identity', 'outfit', 'background', 'style', 'expression']), characterId: id.optional() })).max(50),
   shotSize: field(shot),
   motions: field(z.array(z.string().max(60)).max(20)),
+  actors: z.record(z.string().max(60), z.string().max(80)).optional(),
   camera: field(z.string().max(60)),
   directions: field(z.array(z.string().max(60)).max(20)),
   speed: field(z.enum(['slow', 'normal', 'fast'])),

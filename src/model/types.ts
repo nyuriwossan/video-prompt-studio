@@ -151,6 +151,8 @@ export interface Cut {
   refs: CutRef[];
   shotSize: Field<ShotSize>;
   motions: Field<string[]>;
+  /** 2人以上のカットで、その動作をだれがするか（動作ID → キャラクターID または 'all'）。なければ全員 */
+  actors?: Record<string, string>;
   camera: Field<string>;
   directions: Field<string[]>;
   speed: Field<'slow' | 'normal' | 'fast'>;

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useStore, update, setScreen, toast, openCut } from '../store';
 import { computeTimeline, durationSpecFor, type Issue } from '../model/timeline';
 import { checkProject, ackKey, motionBudgetFor } from '../engine/checks';
-import { AVOID_PRESETS } from '../engine/elements';
+import { AVOID_PRESETS, labelJa } from '../engine/elements';
 import { STATUS_JA, type DictItem } from '../data/kb';
 import type { Cut, Field } from '../model/types';
 import { Chips, AutoSelect, AutoNumber, Fold, TextField, Thumb } from './common';
@@ -101,6 +101,42 @@ function Notes({ items }: { items: DictItem[] }) {
           <small style={{ display: 'block' }}>失敗しやすい例：{i.failureJa}</small>
           <small style={{ display: 'block' }}>根拠：{i.evidenceJa}</small>
         </div>
+      ))}
+    </div>
+  );
+}
+
+/** 2人以上のカットで、その動作をだれがするかを決める */
+function ActorSelects({ items, cut, setCut }: { items: DictItem[]; cut: Cut; setCut: (fn: (c: Cut) => void) => void }) {
+  const p = useStore((s) => s.project)!;
+  if (!items.length) return null;
+  const chars = p.characters.filter((c) => cut.subjects.includes(c.id));
+  return (
+    <div className="card soft stack" style={{ margin: 0 }}>
+      <b>だれの動作か</b>
+      {items.map((d) => (
+        <label key={d.id} className="field">
+          <span className="lbl">{d.nameJa}</span>
+          <select
+            aria-label={`「${d.nameJa}」をする人物`}
+            value={chars.some((c) => c.id === cut.actors?.[d.id]) ? cut.actors![d.id] : 'all'}
+            onChange={(e) =>
+              setCut((c) => {
+                const a = { ...(c.actors ?? {}) };
+                if (e.target.value === 'all') delete a[d.id];
+                else a[d.id] = e.target.value;
+                c.actors = Object.keys(a).length ? a : undefined;
+              })
+            }
+          >
+            <option value="all">全員</option>
+            {chars.map((c) => (
+              <option key={c.id} value={c.id}>
+                {labelJa(p, c)}
+              </option>
+            ))}
+          </select>
+        </label>
       ))}
     </div>
   );
@@ -224,15 +260,6 @@ export function CutScreen() {
             <span className="lbl">見出し</span>
             <input type="text" value={cut.label ?? ''} placeholder="例：振り返る" onChange={(e) => setCut((c) => void (c.label = e.target.value.slice(0, 200)), 'label')} />
           </label>
-          {p.characters.length > 0 && (
-            <Chips
-              label="映る人物"
-              multi
-              value={cut.subjects}
-              options={p.characters.map((ch) => ({ id: ch.id, label: ch.name || '名前なし' }))}
-              onChange={(v) => setCut((c) => void (c.subjects = v))}
-            />
-          )}
           {rc.method === 'still' && (
             <AutoSelect
               label="静止画の動かし方（編集で付ける）"
@@ -255,13 +282,33 @@ export function CutScreen() {
         </Fold>}
       </section>
 
+      {p.characters.length > 0 && (
+        <section className="card stack">
+          <h2>映る人物</h2>
+          <Chips
+            label="映る人物"
+            multi
+            value={cut.subjects}
+            options={p.characters.map((ch) => ({ id: ch.id, label: labelJa(p, ch) }))}
+            onChange={(v) => setCut((c) => void (c.subjects = v))}
+          />
+          <small>
+            {cut.subjects.length === 0
+              ? '人物のいないカットです。人物の動作・顔・衣装についての文は出力に入れません。'
+              : cut.subjects.length === 1
+                ? 'このカットに映るのは1人です。風景や物だけのカットにするときは、選択を外してください。'
+                : `このカットに映るのは${cut.subjects.length}人です。全員分の「変えない特徴」を出力に入れます。`}
+          </small>
+        </section>
+      )}
+
       {rc.method === 'video' && (
         <>
       <section className="card stack">
-        <h2>おすすめの演出（任意）</h2>
+        <h2>1カットの演出例（任意）</h2>
         <p className="sub">動き・カメラ・演出をまとめて設定します。設定したあとで個別に変えられます。組み合わせは工房の提案で、生成結果は未検証です。</p>
         <Chips
-          label="おすすめの演出"
+          label="1カットの演出例"
           value={activePreset ? [activePreset] : []}
           options={kb.directionPresets.map((x) => ({ id: x.id, label: x.nameJa, title: x.descJa }))}
           onChange={(v) => v[0] && applyPreset(v[0])}
@@ -293,6 +340,7 @@ export function CutScreen() {
             <DictChips items={timingItems} label="時間の指定" multi value={timingIds} onChange={(v) => setMotions(mainIds, auxIds, v)} />
           </Fold>
         )}
+        {cut.subjects.length > 1 && <ActorSelects items={chosen(arr(cut.motions)).filter((d) => d.minPeople === 1)} cut={cut} setCut={setCut} />}
         <Notes items={chosen(arr(cut.motions))} />
       </section>
 

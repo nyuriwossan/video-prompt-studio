@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useStore, update, setScreen, toast } from '../store';
-import { applyPreset, fitToTotal } from '../engine/compose';
+import { applyPreset, fitToTotal, replaceLoss } from '../engine/compose';
 import { computeTimeline } from '../model/timeline';
 import { resolveAspect } from '../model/timeline';
 import { AutoSelect, TextField, Fold, ask } from './common';
@@ -167,8 +167,8 @@ function PresetPicker() {
         <button
           className="btn primary"
           onClick={async () => {
-            if (p.cuts.length > 1 || p.telops.length) {
-              if (!(await ask(`今の${p.cuts.length}カットとテロップを、「${preset?.nameJa}」の構成に置き換えます（「元に戻す」で戻せます）。`, '置き換える'))) return;
+            if (p.cuts.length > 1 || p.telops.length || p.cuts.some((c) => c.startFrame?.assetId || c.results.length)) {
+              if (!(await ask(`「${preset?.nameJa}」の構成でカットを作り直します。次のものは消えます。\n\n${replaceLoss(p).map((x) => `・${x}`).join('\n')}\n\n画像と楽曲そのものは「素材」に残ります。1回の「元に戻す」で、消えたものも含めて元どおりに戻せます。`, '作り直す'))) return;
             }
             update((d) => applyPreset(d, kb, pick));
             toast(`「${preset?.nameJa}」でカットを作りました。尺は完成尺に比例して合わせています`);

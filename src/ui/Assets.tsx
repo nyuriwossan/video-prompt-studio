@@ -194,11 +194,9 @@ export function AssetsScreen() {
         {p.characters.map((ch, i) => (
           <CharacterEditor key={ch.id} ch={ch} index={i} expert={expert} />
         ))}
-        {(expert || p.mode !== 'image') && (
-          <button className="btn" onClick={() => update((d) => void d.characters.push(createCharacter()))}>
-            キャラクターを追加
-          </button>
-        )}
+        <button className="btn" onClick={() => update((d) => void d.characters.push(createCharacter()))}>
+          キャラクターを追加
+        </button>
       </section>
 
       <section className="card stack">
