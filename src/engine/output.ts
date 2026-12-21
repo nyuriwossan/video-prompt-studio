@@ -34,6 +34,19 @@ function header(p: Project): string {
   return `プロジェクト：${p.name}（ID ${p.id}／版 ${p.revision}）　生成日時：${new Date().toLocaleString('ja-JP')}　動画プロンプト工房 ${APP_VERSION}`;
 }
 
+const REF_ROLE_JA: Record<string, string> = { identity: '外見の参照資料', outfit: '衣装の参照資料', background: '背景の参照資料', style: '画風の参照資料', expression: '表情の参照資料' };
+const REF_PURPOSE_JA: Record<string, string> = {
+  identity: 'キャラクターの顔・髪型・衣装を伝えるために添付します',
+  outfit: '衣装の形や色を伝えるために添付します',
+  background: '背景の様子を伝えるために添付します',
+  style: '画風を伝えるために添付します',
+  expression: '表情を伝えるために添付します',
+};
+function refRoleJa(role: string, type?: string): string {
+  const base = REF_ROLE_JA[role] ?? '参照資料';
+  return type === 'three_view' ? `${base}（三面図・設定画）` : base;
+}
+
 function frameName(p: Project, assetId?: string): string | null {
   const a = p.assetRefs.find((x) => x.id === assetId);
   return a ? materialPath(a).replace('materials/', '') : null;
@@ -194,16 +207,10 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
   if (ef) files.push(`・${ef}：終了フレーム（end_frame）。このカットの最後の状態`);
   for (const r of c.refs) {
     const n = frameName(p, r.assetId);
-    if (n && n !== sf) files.push(`・${n}：参照（${r.role}）${r.characterId ? `／対象：${p.characters.find((x) => x.id === r.characterId)?.name ?? ''}` : ''}`);
-  }
-  // 外見の参照資料：三面図・設定画（開始・終了フレームや参照に使っていないもの）
-  const used = new Set([c.startFrame?.assetId, c.endFrame?.assetId, ...c.refs.map((r) => r.assetId)]);
-  const sheets = p.assetRefs.filter(
-    (a) => a.kind === 'image' && !used.has(a.id) && (a.type === 'three_view' || a.usage === 'design_only') && (!a.characterId || c.subjects.includes(a.characterId)),
-  );
-  for (const a of sheets) {
-    const n = frameName(p, a.id);
-    if (n) files.push(`・${n}：外見の参照資料（${a.type === 'three_view' ? '三面図・設定画' : '設定資料'}）。キャラクターの顔・髪型・衣装を伝えるために添付します。動画の1コマ目として使う素材ではありません`);
+    if (!n || n === sf || n === ef) continue;
+    const a = p.assetRefs.find((x) => x.id === r.assetId);
+    const who = r.characterId ? p.characters.find((x) => x.id === r.characterId)?.name?.trim() : '';
+    files.push(`・${n}：${refRoleJa(r.role, a?.type)}${who ? `（対象：${who}）` : ''}。${REF_PURPOSE_JA[r.role] ?? '参照のために添付します'}。動画の1コマ目として使う素材ではありません`);
   }
   const allowed = valueOr(chara?.allowedChanges, kb.defaults.allowedChanges);
   const regen = valueOr(chara?.regenConditions, kb.defaults.regenConditions);

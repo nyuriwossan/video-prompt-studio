@@ -26,6 +26,7 @@ for (const [kind, file] of kinds) {
       scope: it.scope,
       group: o.group ?? kind,
       role: o.role ?? null,
+      jaSubject: o.jaSubject ?? 'ga',
       needs: o.needs ?? [],
       conflicts: o.conflicts ?? [],
       requires: o.requires ?? null,

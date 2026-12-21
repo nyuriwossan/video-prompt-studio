@@ -45,10 +45,11 @@ describe('辞書の役割と日英の整合', () => {
     const o = outputCut(p, kb, 0);
     const en = o.sections.find((s) => s.id === 'prompt')?.text ?? o.sections[0].text;
     const ja = o.sections.find((s) => s.label === '日本語の意味')!.text;
-    expect(en.match(/remains completely still/g)).toHaveLength(1);
+    expect(en.match(/completely still/g)).toHaveLength(1);
+    expect(en.match(/camera/gi)).toHaveLength(1);
     expect(ja.match(/静止/g)).toHaveLength(1);
-    expect(en).toMatch(/Locked camera/);
-    expect(ja).toMatch(/固定カメラ/);
+    expect(ja.match(/カメラ/g)).toHaveLength(1);
+    expect(ja).toMatch(/カメラは固定し、完全に静止させる/);
   });
 });
 
@@ -112,8 +113,10 @@ describe('三面図・設定画', () => {
   it('Muse指示書に外見の参照資料として使用目的を載せ、結果を保証する言い方をしない', () => {
     const p = proj('muse', 4, ['turn_around']);
     p.assetRefs.push({ id: 'a_sheet_0123456789abcdef', kind: 'image', name: 'theo_sheet.png', mime: 'image/png', bytes: 10, width: 1600, height: 900, type: 'three_view', usage: 'design_only', characterId: p.characters[0].id, attrs: {} } as any);
+    p.cuts[0].refs.push({ assetId: 'a_sheet_0123456789abcdef', role: 'identity', characterId: p.characters[0].id });
     const t = outputCut(p, kb, 0).sections[0].text;
-    expect(t).toMatch(/外見の参照資料（三面図・設定画）/);
+    expect(t).toMatch(/外見の参照資料（三面図・設定画）（対象：テオ）/);
+    expect(t).toMatch(/顔・髪型・衣装を伝えるために添付します/);
     expect(t).toMatch(/動画の1コマ目として使う素材ではありません/);
     expect(t).not.toMatch(/保証|必ず|確実/);
   });

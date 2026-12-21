@@ -34,6 +34,7 @@ function SpecTable({ s, modelId }: { s: Service; modelId?: string }) {
     ['ネガティブ欄', s.negativeField?.value === true ? 'ある' : s.negativeField?.value === false ? 'ない' : '未確認', s.negativeField],
     ['文字数の上限', s.promptLimit?.value ? `${s.promptLimit.value.value.toLocaleString()}${s.promptLimit.value.unit === 'tokens' ? 'トークン' : '文字'}` : '未確認', s.promptLimit],
   ];
+  if (s.deliveredResolution) rows.push(['納品された解像度', s.deliveredResolution.value ? String(s.deliveredResolution.value) : `未確認（観察：${(s.deliveredResolution.observed ?? []).join('、')}）`, s.deliveredResolution]);
   if (s.limits?.videoClipsPerRequest?.value) rows.push(['動画の本数上限', `1${s.limits.videoClipsPerRequest.unit === 'message' ? 'メッセージ' : '依頼'}あたり${s.limits.videoClipsPerRequest.value}クリップ`, s.limits.videoClipsPerRequest]);
   if (s.limits?.imagesPerRequest?.value) rows.push(['画像の本数上限', `1依頼あたり${s.limits.imagesPerRequest.value}枚`, s.limits.imagesPerRequest]);
   return (

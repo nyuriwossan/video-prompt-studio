@@ -12,6 +12,8 @@ export interface El {
   ja: string;
   /** 英文に日本語が混じる（翻訳していない自由入力など） */
   untranslated?: boolean;
+  /** 意味の印。同じ印の要素は最初の1つだけ残す（例：固定カメラと「カメラが動く」の言い換え） */
+  sem?: string;
 }
 
 export interface Pron {
@@ -95,29 +97,35 @@ export function buildElements(p: Project, kb: KB, index: number): El[] {
   const nameJa = chara?.name?.trim() || '人物';
   const els: El[] = [];
   // P0：登場人数
-  if (ctx.people === 1) els.push({ key: 'people', pri: 'P0', en: 'Only one character appears.', ja: `登場するのは${nameJa}1人だけ。` });
-  else if (ctx.people > 1) els.push({ key: 'people', pri: 'P0', en: `Exactly ${ctx.people} characters appear.`, ja: `登場するのは${ctx.people}人だけ。` });
+  if (ctx.people === 1) els.push({ key: 'people', pri: 'P0', en: 'Only one character appears.', ja: `登場するのは${nameJa}1人だけ。`, sem: 'people_count' });
+  else if (ctx.people > 1) els.push({ key: 'people', pri: 'P0', en: `Exactly ${ctx.people} characters appear.`, ja: `登場するのは${ctx.people}人だけ。`, sem: 'people_count' });
   else els.push({ key: 'people', pri: 'P0', en: 'No people appear in this shot.', ja: '人物は登場しない。' });
   // P0：動き。主動作（選んだ順）→補助動作→時間の指定の順に並べる。主動作が2つ以上なら「まず〜、次に〜」
   const mains = ctx.motions.filter((m) => m.role === 'main');
   const rest = ctx.motions.filter((m) => m.role !== 'main');
   const ordered = [...mains, ...rest];
-  ordered.forEach((m, i) => {
+  // 人物名は最初の動きにだけ付ける。項目ごとの主語の形（〜が／〜の／なし）に合わせ、主語が重ならないようにする
+  let named = !ctx.people;
+  ordered.forEach((m) => {
     let en = fillEn(m.en, pr);
     let ja = fillJa(m.ja, nameJa);
+    if (!named && m.jaSubject !== 'none') {
+      ja = `${nameJa}${m.jaSubject === 'no' ? 'の' : 'が'}` + ja;
+      named = true;
+    }
     const mi = mains.indexOf(m);
     if (mains.length > 1 && mi >= 0) {
       const last = mi === mains.length - 1 && mains.length > 2;
       en = (mi === 0 ? 'First, ' : last ? 'Finally, ' : 'Then, ') + lowerLead(en);
-      ja = (mi === 0 ? 'まず、' : last ? '最後に、' : '次に、') + (mi === 0 && ctx.people ? `${nameJa}が` : '') + ja;
-    } else if (i === 0 && ctx.people) ja = `${nameJa}が` + ja;
+      ja = (mi === 0 ? 'まず、' : last ? '最後に、' : '次に、') + ja;
+    }
     els.push({ key: `motion:${m.id}`, pri: 'P0', en, ja });
   });
   // P0：開始・終了状態
   if (cut.endFrame?.assetId || cut.endFrame?.materialId)
     els.push({ key: 'end_state', pri: 'P0', en: 'The clip ends matching the end frame.', ja: '最後は終了フレームの状態で終える。' });
   // P1：カメラ
-  if (ctx.camera) els.push({ key: `camera:${ctx.camera.id}`, pri: 'P1', en: fillEn(ctx.camera.en, pr), ja: fillJa(ctx.camera.ja, nameJa) });
+  if (ctx.camera) els.push({ key: `camera:${ctx.camera.id}`, pri: 'P1', en: fillEn(ctx.camera.en, pr), ja: fillJa(ctx.camera.ja, nameJa), sem: ctx.camera.id === 'locked' ? 'camera_still' : undefined });
   // P1：速度
   const speed = valueOr(cut.speed, 'normal');
   if (speed === 'slow') els.push({ key: 'speed', pri: 'P1', en: 'Movements are slow and gentle.', ja: '動きはゆっくり穏やかに。' });
@@ -126,7 +134,7 @@ export function buildElements(p: Project, kb: KB, index: number): El[] {
   for (const a of cut.avoid) {
     const preset = AVOID_PRESETS.find((x) => x.id === a);
     if (preset && !(preset.id === 'extra_people' && ctx.people === 1))
-      els.push({ key: `avoid:${a}`, pri: 'P1', en: preset.en, ja: preset.jaPositive });
+      els.push({ key: `avoid:${a}`, pri: 'P1', en: preset.en, ja: preset.jaPositive, sem: a === 'camera_move' ? 'camera_still' : a === 'extra_people' ? 'people_count' : undefined });
   }
   // 固定（鍵つき）：キャラの固定要素
   if (chara) {
@@ -159,7 +167,7 @@ export function buildElements(p: Project, kb: KB, index: number): El[] {
 }
 
 /**
- * 同じ意味の指示を1回にまとめる。英文がすでに出た要素の英文に含まれている要素は、日本語ごと外す
+ * 同じ意味の指示を1回にまとめる。意味の印（sem）が同じ要素と、英文がすでに出た要素の英文に含まれている要素は、日本語ごと外す
  * （例：固定カメラ「Locked camera. The camera remains completely still.」と、避けたいこと「カメラが動く」の言い換え）。
  * 日英は要素単位で一緒に残す・外すので、片方の言語にだけ残ることはない。
  */
@@ -168,6 +176,7 @@ export function dedupe(els: El[]): El[] {
   const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
   for (const e of els) {
     const en = norm(e.en);
+    if (e.sem && out.some((o) => o.sem === e.sem)) continue;
     if (en && out.some((o) => norm(o.en).includes(en))) continue;
     out.push(e);
   }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore, update, toast, saveSettings, openProject, removeProject, adoptSavedProject, flushSave, refreshList, closeProject } from '../store';
-import { getProject, putProject, cleanupAssets, ownUsage } from '../storage/db';
+import { useStore, update, toast, saveSettings, openProject, removeProject, adoptSavedProject, flushSave, refreshList, closeProject, saveLog } from '../store';
+import { getProject, putProject, cleanupAssets, ownUsage, getAsset } from '../storage/db';
 import { exportProjectZip, estimateZipBytes, exportBackupZip, importBackupZip, importProjectZip, importProjectJSONText, zipFileName } from '../storage/archive';
 import { exportProjectJSON } from '../model/migrate';
 import { uid } from '../model/defaults';
@@ -265,6 +265,8 @@ export function MoreScreen() {
         {busy && <p className="sub">{busy}中…</p>}
       </section>
 
+      <SaveDiagnostics />
+
       <section className="card stack">
         <h2>表示の設定</h2>
         <div className="row">
@@ -320,5 +322,63 @@ export function MoreScreen() {
         </p>
       </section>
     </div>
+  );
+}
+
+const SAVE_JA: Record<string, string> = { saved: '保存済み', pending: '保存待ち', saving: '保存中', error: '保存できていない', conflict: '別のタブと競合', memory: 'この端末に保存できない（メモリのみ）' };
+
+/** 保存の状態と、素材が読み戻せるかの点検。不具合の調査用 */
+function SaveDiagnostics() {
+  const p = useStore((s) => s.project);
+  const save = useStore((s) => s.save);
+  const last = useStore((s) => s.lastSavedAt);
+  const [check, setCheck] = useState<string>('');
+  async function inspect() {
+    if (!p) return;
+    await flushSave();
+    const lines: string[] = [];
+    const stored = await getProject(p.id).catch((e) => {
+      lines.push(`プロジェクトを読めない：${e?.name}`);
+      return undefined;
+    });
+    lines.push(stored ? `保存済みのプロジェクト：あり（版 ${stored.revision}、${new Date(stored.updatedAt).toLocaleString('ja-JP')}）` : '保存済みのプロジェクト：なし');
+    for (const a of p.assetRefs) {
+      const s = await getAsset(a.id).catch((e) => ({ error: e } as any));
+      if (!s) lines.push(`・${a.name}：素材が見つからない`);
+      else if ((s as any).error) lines.push(`・${a.name}：読めない（${(s as any).error?.name}）`);
+      else {
+        const size = s.blob?.size ?? 0;
+        lines.push(`・${a.name}：${size === a.bytes ? '読み戻せる' : `大きさが違う（${size}／${a.bytes}）`}`);
+      }
+    }
+    setCheck(lines.join('\n'));
+  }
+  const log = saveLog();
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const report = [
+    `動画プロンプト工房 v${APP_VERSION}（${ENV}・${BUILD}）`,
+    ua,
+    `保存の状態：${SAVE_JA[save] ?? save}`,
+    `最後に保存できた時刻：${last ? new Date(last).toLocaleString('ja-JP') : 'この画面を開いてからはまだ'}`,
+    check,
+    '保存の記録：',
+    ...(log.length ? log.map((l) => `${new Date(l.at).toLocaleString('ja-JP')} ${l.kind} ${l.msg}`) : ['（なし）']),
+  ]
+    .filter(Boolean)
+    .join('\n');
+  return (
+    <section className="card">
+      <Fold title="保存の診断（不具合の調査用）">
+        <div className="stack">
+          <p className="sub">保存がうまくいかないときに、ここの内容をコピーして知らせてください。画像そのものや作品の内容は含まれません（ファイル名は含まれます）。</p>
+          {p && (
+            <button className="btn small" onClick={inspect}>
+              このプロジェクトの保存を点検する
+            </button>
+          )}
+          <CopyBox label="診断の内容" text={report} />
+        </div>
+      </Fold>
+    </section>
   );
 }

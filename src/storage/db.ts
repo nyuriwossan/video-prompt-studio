@@ -41,12 +41,39 @@ export function db(): Promise<IDBDatabase> {
           r.result.close();
           connection = undefined;
         };
+        // iOS Safari などで、バックグラウンド中に接続が切られた場合は次の操作で開き直す
+        r.result.onclose = () => {
+          connection = undefined;
+        };
         ok(r.result);
       };
       r.onerror = () => fail(r.error);
       r.onblocked = () => fail(new Error('他のタブで工房が開いています。閉じてから再読み込みしてください'));
     });
   return connection;
+}
+
+/** 接続が切れた・使えなくなったときの、開き直せば直る種類のエラー */
+function recoverable(e: any): boolean {
+  const name = e?.name ?? '';
+  const msg = String(e?.message ?? '');
+  return ['UnknownError', 'InvalidStateError', 'TransactionInactiveError'].includes(name) || /connection|database server|closing|closed/i.test(msg);
+}
+
+/** DB操作を実行し、接続切れなら1回だけ開き直して再実行する */
+async function run<T>(op: (d: IDBDatabase) => Promise<T>): Promise<T> {
+  try {
+    return await op(await db());
+  } catch (e) {
+    if (!recoverable(e)) throw e;
+    try {
+      (await connection)?.close();
+    } catch {
+      /* 閉じられなくても開き直す */
+    }
+    connection = undefined;
+    return op(await db());
+  }
 }
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
@@ -72,56 +99,59 @@ export class RevisionConflict extends Error {
 
 /** 保存。baseRevision より新しい版が保存済みなら RevisionConflict。成功すると revision を+1した値を返す */
 export async function putProject(p: Project, baseRevision: number): Promise<number> {
-  const d = await db();
-  const tx = d.transaction(['projects', 'meta'], 'readwrite');
-  const store = tx.objectStore('projects');
-  const cur: Project | undefined = await req(store.get(p.id));
-  if (cur && cur.revision > baseRevision) {
-    tx.abort();
-    throw new RevisionConflict(cur.revision);
-  }
-  const next = { ...p, revision: baseRevision + 1, updatedAt: new Date().toISOString() };
-  store.put(next, p.id);
-  await done(tx);
-  return next.revision;
+  return run(async (d) => {
+    const tx = d.transaction(['projects', 'meta'], 'readwrite');
+    const store = tx.objectStore('projects');
+    const cur: Project | undefined = await req(store.get(p.id));
+    if (cur && cur.revision > baseRevision) {
+      tx.abort();
+      throw new RevisionConflict(cur.revision);
+    }
+    const next = { ...p, revision: baseRevision + 1, updatedAt: new Date().toISOString() };
+    store.put(next, p.id);
+    await done(tx);
+    return next.revision;
+  });
 }
 
 export async function getProject(id: string): Promise<Project | undefined> {
-  const d = await db();
-  return req(d.transaction('projects').objectStore('projects').get(id));
+  return run(async (d) => {
+    return req(d.transaction('projects').objectStore('projects').get(id));
+  });
 }
 
 export async function listProjects(): Promise<ProjectMeta[]> {
-  const d = await db();
-  const all: Project[] = await req(d.transaction('projects').objectStore('projects').getAll());
-  return all
-    .map((p) => ({ id: p.id, name: p.name, mode: p.mode, updatedAt: p.updatedAt, revision: p.revision }))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return run(async (d) => {
+    const all: Project[] = await req(d.transaction('projects').objectStore('projects').getAll());
+    return all
+      .map((p) => ({ id: p.id, name: p.name, mode: p.mode, updatedAt: p.updatedAt, revision: p.revision }))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  });
 }
 
 export async function deleteProject(id: string): Promise<void> {
-  const d = await db();
-  const tx = d.transaction('projects', 'readwrite');
-  tx.objectStore('projects').delete(id);
-  await done(tx);
+  return run(async (d) => {
+    const tx = d.transaction('projects', 'readwrite');
+    tx.objectStore('projects').delete(id);
+    await done(tx);
+  });
 }
 
-/** Blob 保存に失敗する環境向けに ArrayBuffer で退避して再試行する（作品紹介画像工房と同じ考え方） */
+/**
+ * 素材は Blob ではなく ArrayBuffer（バイト列のコピー）で保存する。
+ * iOS Safari では、ファイル選択で得た Blob をそのまま保存すると、アプリの再起動後に読めなくなる場合が知られているため。
+ */
 export async function putAsset(a: StoredAsset): Promise<void> {
-  const d = await db();
-  try {
+  const rec = {
+    ...a,
+    blob: { buffer: await a.blob.arrayBuffer(), type: a.blob.type || a.mime },
+    thumb: a.thumb ? { buffer: await a.thumb.arrayBuffer(), type: a.thumb.type } : undefined,
+  };
+  return run(async (d) => {
     const tx = d.transaction('assets', 'readwrite');
-    tx.objectStore('assets').put(a, a.id);
+    tx.objectStore('assets').put(rec, a.id);
     await done(tx);
-  } catch (e: any) {
-    if (e?.name !== 'UnknownError' && e?.name !== 'DataCloneError') throw e;
-    const tx = d.transaction('assets', 'readwrite');
-    tx.objectStore('assets').put(
-      { ...a, blob: { buffer: await a.blob.arrayBuffer(), type: a.mime }, thumb: a.thumb ? { buffer: await a.thumb.arrayBuffer(), type: a.thumb.type } : undefined },
-      a.id,
-    );
-    await done(tx);
-  }
+  });
 }
 
 function revive(b: any): Blob | undefined {
@@ -132,21 +162,24 @@ function revive(b: any): Blob | undefined {
 }
 
 export async function getAsset(id: string): Promise<StoredAsset | undefined> {
-  const d = await db();
-  const a: any = await req(d.transaction('assets').objectStore('assets').get(id));
-  if (!a) return undefined;
-  return { ...a, blob: revive(a.blob)!, thumb: revive(a.thumb) };
+  return run(async (d) => {
+    const a: any = await req(d.transaction('assets').objectStore('assets').get(id));
+    if (!a) return undefined;
+    return { ...a, blob: revive(a.blob)!, thumb: revive(a.thumb) };
+  });
 }
 
 export async function hasAsset(id: string): Promise<boolean> {
-  const d = await db();
-  const k = await req(d.transaction('assets').objectStore('assets').getKey(id));
-  return k !== undefined;
+  return run(async (d) => {
+    const k = await req(d.transaction('assets').objectStore('assets').getKey(id));
+    return k !== undefined;
+  });
 }
 
 export async function assetKeys(): Promise<string[]> {
-  const d = await db();
-  return (await req(d.transaction('assets').objectStore('assets').getAllKeys())) as string[];
+  return run(async (d) => {
+    return (await req(d.transaction('assets').objectStore('assets').getAllKeys())) as string[];
+  });
 }
 
 /** どのプロジェクトからも参照されていない素材を消す（利用者の明示操作でのみ呼ぶ） */
@@ -171,22 +204,25 @@ export async function cleanupAssets(): Promise<{ removed: number; bytes: number 
 }
 
 export async function getMeta<T>(key: string): Promise<T | undefined> {
-  const d = await db();
-  return req(d.transaction('meta').objectStore('meta').get(key));
+  return run(async (d) => {
+    return req(d.transaction('meta').objectStore('meta').get(key));
+  });
 }
 
 export async function setMeta(key: string, value: unknown): Promise<void> {
-  const d = await db();
-  const tx = d.transaction('meta', 'readwrite');
-  tx.objectStore('meta').put(value, key);
-  await done(tx);
+  return run(async (d) => {
+    const tx = d.transaction('meta', 'readwrite');
+    tx.objectStore('meta').put(value, key);
+    await done(tx);
+  });
 }
 
 /** この工房のDB内の素材の合計バイト数 */
 export async function ownUsage(): Promise<number> {
-  const d = await db();
-  const all: any[] = await req(d.transaction('assets').objectStore('assets').getAll());
-  return all.reduce((s, a) => s + (a?.bytes ?? 0), 0);
+  return run(async (d) => {
+    const all: any[] = await req(d.transaction('assets').objectStore('assets').getAll());
+    return all.reduce((s, a) => s + (a?.bytes ?? 0), 0);
+  });
 }
 
 /** 起動時に書き込めるかを確かめる（プライベートブラウズ等で失敗する） */
@@ -213,5 +249,12 @@ export function lsSet(key: string, value: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+export function lsDel(key: string): void {
+  try {
+    localStorage.removeItem(NAMES.lsPrefix + key);
+  } catch {
+    /* 消せなくても動作は続ける */
   }
 }

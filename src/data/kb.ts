@@ -17,6 +17,8 @@ export interface DictItem {
   evidenceJa: string;
   /** 動きの役割（工房独自の設計上の分類）：主動作・補助動作・時間の指定。動き以外は null */
   role: 'main' | 'aux' | 'timing' | null;
+  /** 日本語で人物名をどう付けるか：ga=「名が」／no=「名の」／none=付けない */
+  jaSubject: 'ga' | 'no' | 'none';
 }
 
 /** 初心者向けの演出プリセット（1カット用）。組み合わせとしての生成結果は未検証 */

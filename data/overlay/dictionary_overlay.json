@@ -1,6 +1,6 @@
 {
  "version": "0.3.0",
- "note": "原本（data/source）を変更せずに足す情報。{S}{s}{P}{p}{o}は英文の主語・所有格・目的語、{名}は日本語の人物名。status: observed は実験で1回以上それらしく動いたもの（効果は断定しない）。 role: main（主動作）/aux（補助動作）/timing（時間の指定）は工房独自の設計上の分類。",
+ "note": "原本（data/source）を変更せずに足す情報。{S}{s}{P}{p}{o}は英文の主語・所有格・目的語、{名}は日本語の人物名。status: observed は実験で1回以上それらしく動いたもの（効果は断定しない）。 role: main（主動作）/aux（補助動作）/timing（時間の指定）は工房独自の設計上の分類。 jaSubject: 日本語で人物名をどう付けるか（ga=「名が」既定／no=「名の」／none=付けない）。",
  "items": {
   "blink_breathing": {
    "group": "motion_minor",
@@ -16,7 +16,8 @@
    "en": "{P} gaze shifts from the window to the camera, head almost still.",
    "status": "observed",
    "evidence": "EXP-02（Muse・1回）：区間指定どおりの視線移動に概ね追従",
-   "role": "main"
+   "role": "main",
+   "jaSubject": "no"
   },
   "expression_change": {
    "group": "motion_minor",
@@ -43,7 +44,8 @@
     "face",
     "end_frame"
    ],
-   "role": "main"
+   "role": "main",
+   "jaSubject": "no"
   },
   "head_turn": {
    "group": "motion_minor",
@@ -60,12 +62,16 @@
    "en": "{P} long hair sways gently in the breeze, individual strands moving.",
    "status": "observed",
    "evidence": "EXP-03（Muse・1回）：髪と裾の揺れが出た",
-   "role": "aux"
+   "role": "aux",
+   "jaSubject": "no"
   },
   "cloth_sway": {
    "group": "motion_minor",
-   "en": "{P} skirt and ribbons flutter softly as {s} turns.",
-   "role": "aux"
+   "en": "{P} clothes flutter softly in the breeze.",
+   "role": "aux",
+   "jaSubject": "no",
+   "ja": "衣装がそよ風に柔らかくなびく。",
+   "jaNote": "原本の例文は「振り返りに合わせて」「スカートとリボン」と特定の動作・衣装を前提にしていたため、補助動作として単独で使える一般的な記述にした（2026-12-21）"
   },
   "turn_around": {
    "group": "motion_major",
@@ -133,14 +139,16 @@
    "needs": [
     "group"
    ],
-   "role": "main"
+   "role": "main",
+   "jaSubject": "none"
   },
   "group_scene": {
    "group": "motion_major",
    "needs": [
     "group"
    ],
-   "role": "main"
+   "role": "main",
+   "jaSubject": "none"
   },
   "duration_seconds": {
    "group": "timing",
@@ -298,7 +306,10 @@
     "crash_zoom"
    ],
    "status": "observed",
-   "evidence": "EXP-01・02（Muse・各1回）：固定カメラに追従"
+   "evidence": "EXP-01・02（Muse・各1回）：固定カメラに追従",
+   "en": "The camera stays completely still.",
+   "ja": "カメラは固定し、完全に静止させる。",
+   "jaNote": "原本の「Locked camera. The camera remains completely still.／固定カメラ。カメラは完全に静止する。」は同じ指示の繰り返しのため、肯定文1文にまとめた（静止は肯定文で書くという助言に合わせる）。2026-12-21"
   },
   "scene_transition": {
    "requires": "in_clip_transition"

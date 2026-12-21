@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import type { KB } from './data/kb';
 import type { Mode, Project } from './model/types';
 import { createProject } from './model/defaults';
-import { putProject, getProject, listProjects, deleteProject, lsGet, lsSet, RevisionConflict, probeWritable, type ProjectMeta } from './storage/db';
+import { putProject, getProject, listProjects, deleteProject, lsGet, lsSet, lsDel, RevisionConflict, probeWritable, type ProjectMeta } from './storage/db';
 
 export type Screen = 'start' | 'plan' | 'assets' | 'cut' | 'output' | 'more';
 export type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict' | 'memory';
@@ -25,6 +25,8 @@ interface State {
   past: Project[];
   future: Project[];
   writable: boolean;
+  /** 最後に保存できた時刻（診断用） */
+  lastSavedAt?: string;
 }
 
 function loadSettings(): Settings {
@@ -73,22 +75,71 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let firstPendingAt = 0;
 /** 最後に保存できた revision（別タブとの競合検出の基準） */
 let baseRevision = -1;
+/** 保存は1つずつ順番に行う（前の保存が終わる前に次の保存が始まると、自分自身との競合になるため） */
+let chain: Promise<void> = Promise.resolve();
 
-async function persist() {
+// ---- 保存しきれなかった変更の控え（localStorage・同期書き込み） ----
+// IndexedDB への保存は非同期のため、Safari を閉じる直前の変更は書き込みが終わらないことがある。
+// 変更のたびに同期で書ける localStorage に控えを残し、次に開いたときに IndexedDB より新しければ復元する。
+interface Draft {
+  id: string;
+  /** 控えを作ったときに保存済みだった revision */
+  base: number;
+  at: string;
+  project: Project;
+}
+function writeDraft() {
+  const p = state.project;
+  if (!p || !state.writable) return;
+  lsSet('draft', JSON.stringify({ id: p.id, base: baseRevision, at: new Date().toISOString(), project: p } satisfies Draft));
+}
+function readDraft(): Draft | null {
+  try {
+    const d = JSON.parse(lsGet('draft') || 'null');
+    return d && typeof d.id === 'string' && d.project ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 保存の記録（診断用・直近10件）。「その他」画面に表示する */
+export function saveLog(): { at: string; kind: string; msg: string }[] {
+  try {
+    return JSON.parse(lsGet('saveLog') || '[]');
+  } catch {
+    return [];
+  }
+}
+function logSave(kind: string, msg: string) {
+  const log = [{ at: new Date().toISOString(), kind, msg }, ...saveLog()].slice(0, 10);
+  lsSet('saveLog', JSON.stringify(log));
+}
+
+function persist(): Promise<void> {
   timer = undefined;
   firstPendingAt = 0;
+  chain = chain.then(doPersist, doPersist);
+  return chain;
+}
+
+async function doPersist() {
   const p = state.project;
   if (!p || state.save === 'conflict' || !state.writable) return;
   setState({ save: 'saving' });
   try {
     const rev = await putProject(p, baseRevision);
     baseRevision = rev;
+    const same = state.project === p;
     if (state.project && state.project.id === p.id) state = { ...state, project: { ...state.project, revision: rev } };
-    setState({ save: timer ? 'pending' : 'saved', saveError: undefined });
+    // 保存した内容が最新なら控えは不要。保存中に変更があれば、その控えを残す
+    if (same && !timer) lsDel('draft');
+    else writeDraft();
+    setState({ save: timer ? 'pending' : 'saved', saveError: undefined, lastSavedAt: new Date().toISOString() });
     refreshList();
   } catch (e: any) {
+    logSave(e?.name ?? 'Error', e?.message ?? String(e));
     if (e instanceof RevisionConflict) setState({ save: 'conflict', saveError: '別のタブでこのプロジェクトが更新されました。このタブでは保存を止めています。再読み込みすると最新の内容を開けます。' });
-    else setState({ save: 'error', saveError: e?.message ?? String(e) });
+    else setState({ save: 'error', saveError: `保存できませんでした（${e?.name ?? 'Error'}：${e?.message ?? String(e)}）。変更はこの端末に控えてあり、次に開いたときに復元を試みます。` });
   }
 }
 
@@ -97,6 +148,7 @@ function scheduleSave() {
     setState({ save: 'memory' });
     return;
   }
+  writeDraft();
   const now = Date.now();
   if (!firstPendingAt) firstPendingAt = now;
   if (timer) clearTimeout(timer);
@@ -109,7 +161,7 @@ export async function flushSave() {
   if (timer) {
     clearTimeout(timer);
     await persist();
-  }
+  } else await chain;
 }
 
 export function retrySave() {
@@ -181,10 +233,19 @@ export async function init(kb: KB) {
   const writable = await probeWritable();
   setState({ kb, writable, save: writable ? 'saved' : 'memory' });
   await refreshList();
-  const last = lsGet('lastProject');
-  if (last && state.list.some((x) => x.id === last)) {
-    // 起動時は続きから開かず、スタート画面で選ばせる（誤操作で上書きしないため）
+  // 一度も保存できないまま閉じたプロジェクトの控えがあれば、保存し直して一覧に出す
+  const d = readDraft();
+  if (writable && d && !state.list.some((x) => x.id === d.id) && d.base === -1) {
+    try {
+      await putProject({ ...d.project, revision: 0 }, -1);
+      logSave('restore', `保存しきれていなかった「${d.project.name}」を控えから復元しました`);
+      lsDel('draft');
+      await refreshList();
+    } catch (e: any) {
+      logSave(e?.name ?? 'Error', `控えからの復元に失敗：${e?.message ?? e}`);
+    }
   }
+  // 起動時は続きから開かず、スタート画面で選ばせる（誤操作で上書きしないため）
 }
 
 export async function openNew(mode: Mode) {
@@ -199,7 +260,19 @@ export async function openNew(mode: Mode) {
 
 export async function openProject(id: string) {
   await flushSave();
-  const p = await getProject(id);
+  let p = await getProject(id).catch(() => undefined);
+  const d = readDraft();
+  let restored = false;
+  if (d && d.id === id) {
+    // 控えが保存済みの版を元にしていて、保存済みの版より後に作られていれば、控えのほうが新しい
+    if (p && d.base >= p.revision && d.at > p.updatedAt) {
+      p = { ...d.project, revision: p.revision };
+      restored = true;
+    } else if (!p) {
+      p = { ...d.project, revision: -1 };
+      restored = true;
+    } else lsDel('draft');
+  }
   if (!p) {
     toast('プロジェクトが見つかりません');
     return;
@@ -208,6 +281,11 @@ export async function openProject(id: string) {
   lastCoalesce = null;
   setState({ project: p, past: [], future: [], save: 'saved', saveError: undefined, screen: p.mode === 'image' ? 'cut' : 'plan' });
   lsSet('lastProject', p.id);
+  if (restored) {
+    logSave('restore', `「${p.name}」の保存しきれていなかった変更を控えから復元しました`);
+    toast('前回保存しきれていなかった変更を復元しました');
+    scheduleSave();
+  }
 }
 
 export async function closeProject() {
@@ -218,6 +296,7 @@ export async function closeProject() {
 
 export async function removeProject(id: string) {
   await deleteProject(id);
+  if (readDraft()?.id === id) lsDel('draft');
   if (state.project?.id === id) setState({ project: null, screen: 'start' });
   refreshList();
 }
@@ -229,12 +308,16 @@ export function adoptSavedProject(p: Project) {
   refreshList();
 }
 
-// ページを離れる前に保存を試みる
+// ページを離れる前に保存を試みる。控えは変更のたびに同期で書いてあるので、ここで終わらなくても次回に復元できる
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => {
+    if (timer || state.save !== 'saved') writeDraft();
     if (timer) persist();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden' && timer) persist();
+    if (document.visibilityState === 'hidden') {
+      if (timer || state.save !== 'saved') writeDraft();
+      if (timer) persist();
+    }
   });
 }

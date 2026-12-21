@@ -199,10 +199,10 @@ export function CutScreen() {
 
       <section className="card stack">
         <h2>開始フレーム</h2>
-        <FramePicker label="このカットの1コマ目" value={cut.startFrame?.assetId} onPick={(id) => setCut((c) => void (c.startFrame = id ? { assetId: id } : undefined))} />
+        <FramePicker label="このカットの1コマ目" value={cut.startFrame?.assetId} onPick={(id) => setCut((c) => { c.startFrame = id ? { assetId: id } : undefined; if (id) c.refs = c.refs.filter((r) => r.assetId !== id); })} />
         <Fold title="終了フレーム（任意）" badge={cut.endFrame?.assetId ? <span className="badge lock">指定あり</span> : undefined}>
           <p className="sub">表情の変化や振り返りの到達点を固定したいときに使います。開始フレームと画角・背景・光を揃え、変える要素は1つに絞るのが目安です。</p>
-          <FramePicker label="最後の状態" value={cut.endFrame?.assetId} onPick={(id) => setCut((c) => void (c.endFrame = id ? { assetId: id } : undefined))} />
+          <FramePicker label="最後の状態" value={cut.endFrame?.assetId} onPick={(id) => setCut((c) => { c.endFrame = id ? { assetId: id } : undefined; if (id) c.refs = c.refs.filter((r) => r.assetId !== id); })} />
         </Fold>
       </section>
 

@@ -29,6 +29,32 @@ function removeAssetRefs(d: Project, id: string) {
   if (d.audio?.assetId === id) delete d.audio;
 }
 
+export type ImageUse = 'start' | 'ref' | 'none';
+export const USE_JA: Record<ImageUse, string> = { start: '開始フレーム（動画の1コマ目）', ref: '外見の参照資料', none: '使わない' };
+
+/** モードAで画像の使い方を決める（カット1） */
+export function imageUseOf(p: Project, id: string): ImageUse {
+  const c = p.cuts[0];
+  if (!c) return 'none';
+  if (c.startFrame?.assetId === id) return 'start';
+  if (c.refs.some((r) => r.assetId === id)) return 'ref';
+  return 'none';
+}
+export function setImageUse(d: Project, id: string, use: ImageUse) {
+  const c = d.cuts[0];
+  const a = d.assetRefs.find((x) => x.id === id);
+  if (!c || !a) return;
+  c.refs = c.refs.filter((r) => r.assetId !== id);
+  if (c.startFrame?.assetId === id) c.startFrame = undefined;
+  if (use === 'start') c.startFrame = { assetId: id };
+  if (use === 'ref')
+    c.refs.push({ assetId: id, role: a.type === 'background' ? 'background' : a.type === 'costume' ? 'outfit' : 'identity', characterId: a.characterId ?? d.characters[0]?.id });
+}
+/** モードAで、キャラクター1人・カット1つのとき：2枚目以降は外見の参照資料として自動で紐付ける */
+export function autoLinkEnabled(p: Project): boolean {
+  return p.mode === 'image' && p.characters.length === 1 && p.cuts.length === 1;
+}
+
 export function AssetsScreen() {
   const p = useStore((s) => s.project)!;
   const kb = useStore((s) => s.kb)!;
@@ -49,10 +75,16 @@ export function AssetsScreen() {
       try {
         const prep = await prepareImage(f, f.name, p.mode === 'image' && !startId && added === 0 ? 'start_frame' : 'other');
         await putAsset({ id: prep.ref.id, blob: prep.blob, thumb: prep.thumb, mime: prep.ref.mime, bytes: prep.ref.bytes, savedAt: new Date().toISOString() });
+        let linked = 'none' as ImageUse;
         update((d) => {
           if (!d.assetRefs.some((a) => a.id === prep.ref.id)) d.assetRefs.push({ ...prep.ref, characterId: d.characters[0]?.id });
-          if (d.mode === 'image' && !d.cuts[0].startFrame?.assetId) d.cuts[0].startFrame = { assetId: prep.ref.id };
+          if (d.mode !== 'image') return;
+          if (imageUseOf(d, prep.ref.id) !== 'none') return;
+          if (!d.cuts[0].startFrame?.assetId) linked = 'start';
+          else if (autoLinkEnabled(d)) linked = 'ref';
+          if (linked !== 'none') setImageUse(d, prep.ref.id, linked);
         });
+        if (linked === 'ref') toast(`${f.name} を「外見の参照資料」にしました。画像の下で使い方を変えられます`);
         added++;
       } catch (e: any) {
         toast(`${f.name}：${e?.message ?? '読み込めませんでした'}`);
@@ -107,8 +139,12 @@ export function AssetsScreen() {
               <td>動画の1コマ目として使う絵です。構図・ポーズ・背景が、動画の出発点になります。</td>
             </tr>
             <tr>
-              <th>三面図・設定画</th>
-              <td>キャラクターの顔・髪型・衣装を伝えるための資料です。1コマ目には使わず、Museの指示書では「外見の参照資料」として載せます。</td>
+              <th>外見の参照資料</th>
+              <td>三面図・設定画（リファレンスシート）など、キャラクターの顔・髪型・衣装を伝えるための資料です。1コマ目には使わず、指示書の「添付素材と役割」に参照資料として載せます。</td>
+            </tr>
+            <tr>
+              <th>使い方の決め方</th>
+              <td>1枚目は開始フレーム、2枚目以降は外見の参照資料になります（キャラクター1人・カット1つのとき）。画像の下の「使い方」で変えられます。</td>
             </tr>
           </tbody>
         </table>
@@ -128,15 +164,11 @@ export function AssetsScreen() {
                 </button>
                 <div className="cap">
                   <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.name}</div>
-                  {a.id === startId ? <span className="badge lock">開始フレームに使用中</span> : <span className="badge">{TYPE_JA[a.type]}</span>}
+                  {a.id === startId ? <span className="badge lock">開始フレームに使用中</span> : imageUseOf(p, a.id) === 'ref' ? <span className="badge obs">参照資料として添付</span> : <span className="badge">{TYPE_JA[a.type]}</span>}
                   <div className="sub">
                     {a.width}×{a.height}
                   </div>
-                  {p.mode === 'image' && a.id !== startId && (
-                    <button className="btn small" style={{ marginTop: 4 }} onClick={() => update((d) => void (d.cuts[0].startFrame = { ...d.cuts[0].startFrame, assetId: a.id }))}>
-                      開始フレームにする
-                    </button>
-                  )}
+                  {p.mode === 'image' && <UseSelect a={a} />}
                 </div>
               </div>
             ))}
@@ -171,6 +203,26 @@ export function AssetsScreen() {
 
       {editAsset && <AssetDialog a={editAsset} onClose={() => setEditing(null)} />}
     </div>
+  );
+}
+
+function UseSelect({ a }: { a: AssetRef }) {
+  const p = useStore((s) => s.project)!;
+  return (
+    <label className="field" style={{ marginTop: 6 }}>
+      <span className="lbl">使い方</span>
+      <select
+        aria-label={`${a.name}の使い方`}
+        value={imageUseOf(p, a.id)}
+        onChange={(e) => update((d) => setImageUse(d, a.id, e.target.value as ImageUse))}
+      >
+        {(Object.keys(USE_JA) as ImageUse[]).map((k) => (
+          <option key={k} value={k}>
+            {USE_JA[k]}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -368,10 +420,7 @@ function AssetDialog({ a, onClose }: { a: AssetRef; onClose: () => void }) {
             ))}
           </select>
         </label>
-        <label className="row">
-          <input type="checkbox" checked={a.usage === 'design_only'} onChange={(e) => set((x) => void (x.usage = e.target.checked ? 'design_only' : 'generation'))} />
-          <span>設定資料（開始フレームには使わない。Museの指示書では外見の参照資料として載せる）</span>
-        </label>
+        {p.mode === 'image' && <UseSelect a={a} />}
         <Fold title="属性（衣装・場所・ポーズ・表情など）">
           <div className="stack">
             <small>同じキャラ・同じ種類でも、ここが違えば別の素材として扱います（Phase 2 の必要素材の提案で使います）。</small>

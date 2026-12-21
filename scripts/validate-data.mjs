@@ -40,6 +40,16 @@ for (const it of dict) {
     if (t.both && en && !ja) errors.push(`${it.id}: 英文に「${t.id}」の指示があるが日本語にない（${it.en}｜${it.ja}）`);
   }
 }
+// 日本語の主語：「名が」を付ける項目は、本文の先頭に別の主語（〜が）がない
+for (const it of dict) {
+  if (it.kind !== 'motion' || it.role === 'timing') continue;
+  if (it.jaSubject === 'ga' && /^(視線|瞳|目|顔|表情|髪|長い髪|前髪|衣装|服|スカート|リボン|二人|学生|人々|カメラ|背景)が/.test(it.ja)) errors.push(`${it.id}: 日本語の先頭に主語があるのに「名が」を付ける設定（主語が重なる）：${it.ja}`);
+}
+// 同じ指示の繰り返し（1項目の中で同じ意味の文が2回）
+for (const it of dict) {
+  const s = it.en.split(/(?<=\.)\s+/);
+  if (s.length > 1 && s.filter((x) => /camera/i.test(x)).length > 1 && it.kind === 'camera' && /still|locked/i.test(it.en)) errors.push(`${it.id}: カメラ静止の指示が1項目の中で繰り返されている`);
+}
 // 動きの役割
 for (const it of dict) if (it.kind === 'motion' && !['main', 'aux', 'timing'].includes(it.role)) errors.push(`${it.id}: 動きの役割（main/aux/timing）がない`);
 // 演出プリセット

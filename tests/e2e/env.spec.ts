@@ -8,7 +8,8 @@ test.skip(({ isMobile }) => isMobile, '環境分離はビューポートに依�
 async function swReady(page: Page) {
   await page.waitForFunction(async () => {
     const r = await navigator.serviceWorker.getRegistration();
-    return !!r?.active;
+    // activate（古いキャッシュの削除）が終わるまで待つ
+    return r?.active?.state === 'activated';
   }, undefined, { timeout: 15000 });
 }
 async function newImageProject(page: Page) {
