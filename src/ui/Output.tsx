@@ -39,6 +39,7 @@ function SpecTable({ s, modelId }: { s: Service; modelId?: string }) {
   ];
   if (s.deliveredResolution) rows.push(['納品された解像度', s.deliveredResolution.value ? String(s.deliveredResolution.value) : `未確認（観察：${(s.deliveredResolution.observed ?? []).join('、')}）`, s.deliveredResolution]);
   if (s.limits?.videoClipsPerRequest?.value) rows.push(['動画の本数上限', `1${s.limits.videoClipsPerRequest.unit === 'message' ? 'メッセージ' : '依頼'}あたり${s.limits.videoClipsPerRequest.value}クリップ`, s.limits.videoClipsPerRequest]);
+  if (s.limits?.attachmentBytes) rows.push(['添付できる容量', s.limits.attachmentBytes.value ? `${Math.round(s.limits.attachmentBytes.value / 1024 / 1024)}MB` : `未確認（観察：${(s.limits.attachmentBytes.observed ?? []).join('、')}）`, s.limits.attachmentBytes]);
   if (s.limits?.imagesPerRequest?.value) rows.push(['画像の本数上限', `1依頼あたり${s.limits.imagesPerRequest.value}枚`, s.limits.imagesPerRequest]);
   return (
     <table className="spec">

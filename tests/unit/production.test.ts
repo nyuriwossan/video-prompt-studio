@@ -11,7 +11,7 @@ import { attachmentsForUnit, unitsOf, effectiveRefs } from '../../src/engine/ref
 import { planResultImport, applyResultImport } from '../../src/engine/results';
 import { _setDbName, putAsset } from '../../src/storage/db';
 import { sha256 } from '../../src/storage/bundle';
-import { exportProductionZip, estimateProduction } from '../../src/storage/production';
+import { exportProductionZip, estimateProduction, exportProductionSplit, oversizeAssets, splitHandoffText, SPLIT_MAX_BYTES } from '../../src/storage/production';
 import { importProjectZip } from '../../src/storage/archive';
 import type { AssetRef, Project } from '../../src/model/types';
 import { kb as loadKb } from './helpers';
@@ -312,4 +312,82 @@ describe('技術検証：100MB級の制作一式ZIP', () => {
     for (const a of man.assets) expect(await sha256(files[a.path])).toBe(a.sha256);
     console.log(`100MB級ZIP：${(r.bytes / MB).toFixed(1)}MB、${Date.now() - t0}ms（Node・fake-indexeddb）`);
   }, 120_000);
+});
+
+describe('分割ZIP（Museへの受け渡し）', () => {
+  const MB = 1024 * 1024;
+  async function addBig(p: Project, k: number, size: number, cut: number) {
+    const bytes = new Uint8Array(size);
+    for (let i = 0; i < size; i += 4096) bytes[i] = (i / 4096 + k) & 255;
+    const id = `img_s${k}`;
+    await putAsset({ id, blob: new Blob([bytes], { type: 'image/png' }), mime: 'image/png', bytes: size, savedAt: new Date().toISOString() });
+    p.assetRefs.push({ ...img(id, 'start_frame', p.characters[0].id), bytes: size, ext: 'png' });
+    p.cuts[cut].startFrame = { assetId: id };
+    return bytes;
+  }
+  it('1ファイル24MB以下を目安に分け、全分割に同じ manifest（全素材と分割先）、分割番号と共通のプロジェクトIDを付ける', async () => {
+    const p = pv();
+    const originals = new Map<string, Uint8Array>();
+    const sizes = [9, 8, 7, 6, 5, 4];
+    for (let k = 0; k < sizes.length; k++) originals.set(`img_s${k}`, await addBig(p, k, sizes[k] * MB, k));
+    const opt = { includeAudio: true, onlyUsed: true };
+    expect(oversizeAssets(p, opt)).toEqual([]);
+    const r = await exportProductionSplit(p, kb, opt);
+    expect(r.parts.length).toBeGreaterThanOrEqual(2);
+    expect(r.oversize).toEqual([]);
+    const n = r.parts.length;
+    const merged: Record<string, Uint8Array> = {};
+    let manText = '';
+    for (const part of r.parts) {
+      expect(part.bytes).toBeLessThanOrEqual(SPLIT_MAX_BYTES);
+      expect(part.overLimit).toBe(false);
+      expect(part.fileName).toBe(`vps_production_${p.id}_r${p.revision}_part_${String(part.no).padStart(2, '0')}_of_${String(n).padStart(2, '0')}.zip`);
+      const files = unzipSync(new Uint8Array(await part.blob.arrayBuffer()));
+      const m = strFromU8(files['manifest.json']);
+      if (manText) expect(m).toBe(manText);
+      manText = m;
+      expect(files[`parts/part_${String(part.no).padStart(2, '0')}_of_${String(n).padStart(2, '0')}.md`]).toBeTruthy();
+      for (const k of Object.keys(files)) if (k !== 'manifest.json') expect(merged[k], `重複 ${k}`).toBeUndefined();
+      Object.assign(merged, files);
+      // 文書一式は分割1だけ
+      expect(!!files['instruction.md']).toBe(part.no === 1);
+    }
+    const man = JSON.parse(manText);
+    expect(man.projectId).toBe(p.id);
+    expect(man.split.partCount).toBe(n);
+    expect(man.assets).toHaveLength(6);
+    for (const a of man.assets) {
+      // 分割先の記録と、実際に入っている分割が一致する
+      const part = man.split.parts.find((x: any) => x.no === a.part);
+      expect(part.files).toContain(a.path);
+      // 画質・音質は変えない：中身が元と同じ
+      expect(await sha256(merged[a.path])).toBe(a.sha256);
+      expect(merged[a.path]).toEqual(originals.get(a.assetId));
+    }
+    for (const d of man.documents) expect(await sha256(merged[d.path]), d.path).toBe(d.sha256);
+    expect(strFromU8(merged['README.md'])).toContain('分割ZIPについて');
+    expect(splitHandoffText(p, r.parts)).toContain(`${n} 個のZIP`);
+    // 分割ZIPの1つは工房に読み込めず、理由を示す。一括ZIPは従来どおり1つ
+    await expect(importProjectZip(r.parts[0].blob)).rejects.toThrow(/分割ZIP/);
+    const whole = await exportProductionZip(p, kb, opt);
+    expect(whole.bytes).toBeGreaterThan(SPLIT_MAX_BYTES);
+    const wf = unzipSync(new Uint8Array(await whole.blob.arrayBuffer()));
+    expect(JSON.parse(strFromU8(wf['manifest.json'])).split).toBeUndefined();
+  }, 60_000);
+  it('単独で目安を超える素材は警告し、変換せずにその素材だけのZIPにする', async () => {
+    const p = pv();
+    const big = await addBig(p, 0, 26 * MB, 0);
+    await addBig(p, 1, 2 * MB, 1);
+    const opt = { includeAudio: true, onlyUsed: true };
+    expect(oversizeAssets(p, opt).map((a) => a.id)).toEqual(['img_s0']);
+    const r = await exportProductionSplit(p, kb, opt);
+    expect(r.oversize).toHaveLength(1);
+    const over = r.parts.filter((x) => x.overLimit);
+    expect(over).toHaveLength(1);
+    const files = unzipSync(new Uint8Array(await over[0].blob.arrayBuffer()));
+    const mats = Object.keys(files).filter((k) => k.startsWith('materials/'));
+    expect(mats).toHaveLength(1);
+    expect(files[mats[0]]).toEqual(big);
+    for (const x of r.parts.filter((x) => !x.overLimit)) expect(x.bytes).toBeLessThanOrEqual(SPLIT_MAX_BYTES);
+  }, 60_000);
 });

@@ -122,7 +122,7 @@ test('モードB：プリセット→構成（まとめて生成・テロップ�
   // ZIP
   await expect(page.locator('.topbar')).toContainText('保存済み', { timeout: 5000 });
   const dl = page.waitForEvent('download');
-  await page.getByRole('button', { name: '制作一式ZIPを書き出す' }).click();
+  await page.getByRole('button', { name: '制作一式ZIPを書き出す', exact: true }).click();
   const d = await dl;
   const zipPath = path.join(os.tmpdir(), `vps-prod-${Date.now()}.zip`);
   await d.saveAs(zipPath);
@@ -141,6 +141,14 @@ test('モードB：プリセット→構成（まとめて生成・テロップ�
   const manifest = JSON.parse(strFromU8(files['manifest.json']));
   expect(manifest.kind).toBe('production');
   const proj = JSON.parse(strFromU8(files['project.json']));
+
+  // 分割ZIP（小さい一式なので1個）：名前に共通のプロジェクトIDと分割番号
+  await page.getByRole('button', { name: '分割ZIPを作る' }).click();
+  await expect(page.getByText('分割ZIP（1個）')).toBeVisible();
+  await expect(page.getByText('受け渡しの案内文')).toBeVisible();
+  const dl2 = page.waitForEvent('download');
+  await page.getByRole('button', { name: '分割1を保存' }).click();
+  expect((await dl2).suggestedFilename()).toMatch(new RegExp(`^vps_production_${proj.id}_r\\d+_part_01_of_01\\.zip$`));
 
   // 結果JSONの読み込み（別プロジェクト扱いの確認・0は未記録）
   const result = {

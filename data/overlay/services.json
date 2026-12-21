@@ -696,6 +696,15 @@
      "value": null,
      "basis": "unknown",
      "checkedAt": "2026-12-20"
+    },
+    "attachmentBytes": {
+     "value": null,
+     "basis": "unknown",
+     "checkedAt": "2026-12-22",
+     "observed": [
+      "25MB（制作一式ZIP 約33MBが添付できなかった・FT-04）"
+     ],
+     "noteJa": "公式の上限は未確認。工房の実践検証で、約33MBのZIPが25MBの制限で添付できなかった。1ファイルあたりか、添付の合計かは未確認。工房では観察された制限として扱い、分割の目安を1ファイル24MB以下にしている。"
     }
    },
    "noticesJa": [

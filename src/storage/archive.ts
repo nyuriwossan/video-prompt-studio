@@ -20,6 +20,16 @@ export interface ManifestAsset {
   characterId?: string;
   roles: { cutId?: string; role: string }[];
   rights?: AssetRef['rights'];
+  /** 分割ZIPのとき、この素材が入っている分割番号（1から） */
+  part?: number;
+}
+/** 分割ZIPの管理情報（全分割に同じ manifest を入れる） */
+export interface SplitInfo {
+  partCount: number;
+  /** 1ファイルの目安（バイト） */
+  maxBytes: number;
+  noteJa: string;
+  parts: { no: number; fileName: string; files: string[]; overLimit: boolean }[];
 }
 export interface Manifest {
   format: 'video-prompt-studio/manifest';
@@ -32,6 +42,7 @@ export interface Manifest {
   documents: { path: string; sha256: string }[];
   assets: ManifestAsset[];
   missing: string[];
+  split?: SplitInfo;
 }
 
 /** 素材がどのカットのどの役割で使われているか */
@@ -148,6 +159,8 @@ export async function verifyManifest(files: Files): Promise<Manifest> {
     throw new Error('manifest.json を読めません');
   }
   if (m.format !== 'video-prompt-studio/manifest' || m.version !== 1) throw new Error('manifest.json の形式が違います');
+  if (m.split && m.split.partCount > 1)
+    throw new Error(`分割ZIP（全${m.split.partCount}個）の1つです。工房に読み込み直すには、一括の制作一式ZIPかプロジェクトZIPを使ってください`);
   const listed = new Set<string>(['manifest.json']);
   for (const d of [...m.documents, ...m.assets]) {
     const f = files[d.path];

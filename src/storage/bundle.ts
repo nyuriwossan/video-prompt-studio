@@ -15,7 +15,7 @@ export const ZIP_LIMITS = {
 };
 
 export const ALLOWED_PATH =
-  /^(project\.json|manifest\.json|backup\.json|README\.md|instruction\.md|prompts\/[a-z0-9_]{1,60}\.md|edit\/[a-z0-9_]{1,60}\.(md|csv)|materials\/[A-Za-z0-9._-]{1,160})$/;
+  /^(project\.json|manifest\.json|backup\.json|README\.md|instruction\.md|prompts\/[a-z0-9_]{1,60}\.md|edit\/[a-z0-9_]{1,60}\.(md|csv)|materials\/[A-Za-z0-9._-]{1,160}|parts\/part_[0-9]{2}_of_[0-9]{2}\.md)$/;
 
 export async function sha256(bytes: Uint8Array | ArrayBuffer): Promise<string> {
   const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);

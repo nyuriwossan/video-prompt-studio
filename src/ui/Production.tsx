@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useStore, update, toast } from '../store';
 import { productionDocs, consultText, CONSULT_PURPOSES, CONSULT_SCOPES } from '../engine/production';
 import { MATERIAL_JA } from '../engine/materials';
-import { estimateProduction, exportProductionZip, studioPlanWithPrompts } from '../storage/production';
+import { estimateProduction, exportProductionZip, studioPlanWithPrompts, exportProductionSplit, oversizeAssets, splitHandoffText, SPLIT_MAX_BYTES, type SplitPart } from '../storage/production';
 import type { ZipSettings } from '../model/types';
 import { CopyBox, Fold, fmtBytes, saveFile } from './common';
 
@@ -21,10 +21,16 @@ export function ProductionPanel() {
   const zip: ZipSettings = p.output.zip ?? { includeAudio: true, onlyUsed: true };
   const est = estimateProduction(p, zip);
   const [busy, setBusy] = useState(false);
+  const [parts, setParts] = useState<SplitPart[] | null>(null);
+  const over = oversizeAssets(p, zip);
+  const forMuse = p.output.target === 'muse';
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const base = safeName(p.name);
   const txt = (s: string, name: string, type = 'text/markdown') => saveFile(new Blob([s], { type: `${type};charset=utf-8` }), name);
-  const setZip = (patch: Partial<ZipSettings>) => update((d) => void (d.output.zip = { ...zip, ...patch }));
+  const setZip = (patch: Partial<ZipSettings>) => {
+    setParts(null);
+    update((d) => void (d.output.zip = { ...zip, ...patch }));
+  };
 
   return (
     <>
@@ -114,28 +120,83 @@ export function ProductionPanel() {
         <div className="sub">
           およそ {fmtBytes(est.total)}（画像 {fmtBytes(est.images)}・楽曲 {fmtBytes(est.audio)}・文書 約{fmtBytes(est.docs)}・素材 {est.files}点）
         </div>
+        {forMuse && est.total > SPLIT_MAX_BYTES && (
+          <div className="issue" role="alert">
+            <b>注意</b>：Museへの添付で、25MBの制限が観察されています（実践検証 FT-04。公式の上限は未確認で、1ファイルあたりか合計かも未確認）。この一式は約{fmtBytes(est.total)}あるため、「分割ZIP」を使ってください。
+          </div>
+        )}
+        {over.length > 0 && (
+          <div className="issue" role="alert">
+            <b>注意</b>：単独で分割の目安（{Math.round(SPLIT_MAX_BYTES / 1024 / 1024)}MB）を超える素材があります。分割しても、その素材の入るZIPは目安を超えます。工房では画質・音質を変えずにそのまま入れます。
+            <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+              {over.map((a) => (
+                <li key={a.id}>
+                  {a.name}（{fmtBytes(a.bytes)}）
+                </li>
+              ))}
+            </ul>
+            渡し方を変えるか、素材を差し替えるかを決めてから受け渡してください。
+          </div>
+        )}
         {est.total > ZIP_WARN && (
           <div className="issue" role="alert">
             <b>注意</b>：100MBを超えます。端末によっては書き出しに時間がかかったり、失敗したりします。「カットで使う素材だけ」や「楽曲を入れない」で小さくできます。
           </div>
         )}
-        <button
-          className="btn primary"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              const r = await exportProductionZip(p, kb, zip);
-              await saveFile(r.blob, `${base}_production.zip`, true);
-              toast(r.missing.length ? `書き出しました（見つからない素材 ${r.missing.length}点は含めていません）` : `書き出しました（${fmtBytes(r.bytes)}）`);
-            } catch (e: any) {
-              toast(`書き出せませんでした：${e?.message ?? ''}`);
-            }
-            setBusy(false);
-          }}
-        >
-          {busy ? '書き出し中…' : '制作一式ZIPを書き出す'}
-        </button>
+        <div className="row actions">
+          <button
+            className="btn primary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const r = await exportProductionZip(p, kb, zip);
+                await saveFile(r.blob, `${base}_production.zip`, true);
+                toast(r.missing.length ? `書き出しました（見つからない素材 ${r.missing.length}点は含めていません）` : `書き出しました（${fmtBytes(r.bytes)}）`);
+              } catch (e: any) {
+                toast(`書き出せませんでした：${e?.message ?? ''}`);
+              }
+              setBusy(false);
+            }}
+          >
+            {busy ? '書き出し中…' : '制作一式ZIPを書き出す'}
+          </button>
+          <button
+            className="btn"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const r = await exportProductionSplit(p, kb, zip);
+                setParts(r.parts);
+                toast(`${r.parts.length}個のZIPに分けました。1つずつ保存してください`);
+              } catch (e: any) {
+                toast(`分割できませんでした：${e?.message ?? ''}`);
+              }
+              setBusy(false);
+            }}
+          >
+            分割ZIPを作る
+          </button>
+        </div>
+        <small>分割ZIPは1ファイル{Math.round(SPLIT_MAX_BYTES / 1024 / 1024)}MB以下が目安です。Museで観察された25MBの制限に余裕を持たせた値で、公式の上限ではありません。素材の画質・音質は変えません。</small>
+        {parts && (
+          <div className="card soft stack" style={{ margin: 0 }}>
+            <b>分割ZIP（{parts.length}個）</b>
+            {parts.map((x) => (
+              <div key={x.no} className="row">
+                <span className="grow" style={{ wordBreak: 'break-all' }}>
+                  {x.no}/{parts.length}：{x.fileName}（{fmtBytes(x.bytes)}）{x.overLimit && <span className="badge basis-unknown">目安超え</span>}
+                </span>
+                <button className="btn small" aria-label={`分割${x.no}を保存`} onClick={() => saveFile(x.blob, x.fileName, true)}>
+                  保存
+                </button>
+              </div>
+            ))}
+            <small>どのZIPにも同じ manifest.json が入っていて、全素材と分割先を記録しています。すべてを同じフォルダに展開すると、一括ZIPと同じ制作一式に戻ります。分割ZIPは工房には読み込み直せません（一括ZIPかプロジェクトZIPを使ってください）。</small>
+            <CopyBox label="受け渡しの案内文（最初のZIPと一緒にMuseへ送る）" text={splitHandoffText(p, parts)} />
+          </div>
+        )}
         <small>ZIPは端末内で作ります。外部には送信しません。</small>
       </section>
 
