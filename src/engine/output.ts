@@ -226,7 +226,17 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
     lines.push(`- 生成尺：${rc.G}秒　完成尺：${rc.D}秒`);
     if (rc.G - rc.D > 1e-9) lines.push(`- 採用区間：生成クリップの${rc.useIn}〜${rc.useOut}秒を使ってください`);
   } else lines.push(`- 完成尺：${rc.D}秒`);
-  lines.push(`- 納品形式：MP4（H.264＋AAC）、${kb.defaults.export.size[aspect]?.join('×') ?? ''}、${kb.defaults.export.fps}fps`);
+  const finalSize = kb.defaults.export.size[aspect]?.join('×') ?? '';
+  const finalFps = kb.defaults.export.fps;
+  lines.push(`- 完成品の納品形式：MP4（H.264＋AAC）、${finalSize}、${finalFps}fps（最終編集で変換。下の「解像度とフレームレート」を参照）`);
+  lines.push(
+    '',
+    '## 解像度とフレームレート',
+    '- 生成：動画生成モデルのネイティブ出力（そのモデルが生成できる解像度・fps）のまま生成してください。ネイティブ出力を超える解像度を、生成時に要求しないでください',
+    '- 中間素材：生成したクリップの解像度とfpsを実測し、結果に記録してください',
+    `- 最終編集・納品：完成品を ${finalSize}・${finalFps}fps に変換して納品してください`,
+    '- アップスケーリング：生成時より大きい解像度に拡大した場合は「アップスケール」と明記し、元の解像度・拡大後の解像度・使った方法を報告してください。ネイティブの高解像度生成とは区別します',
+  );
   lines.push('', '## 添付素材と役割', files.length ? files.join('\n') : '・（添付なし）');
   lines.push('', '## 生成の指示', jaText);
   if (c.beats?.length) lines.push('', '### 時間の区切り', ...c.beats.map((b) => `- ${b.from}-${b.to}秒：${b.textJa}`));
@@ -245,9 +255,9 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
   lines.push(`- 上限に達しても条件を満たさない場合：${rc.fallback === 'still' ? '開始フレームを使った静止画演出（ゆっくりしたズーム等）への差し替えを提案してください' : rc.fallback === 'drop' ? 'このカットは使わない前提で報告してください' : '差し替えは行わず、結果を報告してください'}`);
   lines.push('- 有料サービスの利用やクレジット消費を伴う生成は、この依頼とは別に利用者の承認が必要です。承認なしに実行しないでください');
   if (checks.length) lines.push('', '## 生成後の確認項目', ...checks.map((x) => `- ${x}`));
-  lines.push('', '## 禁止事項', '- 生成動画の中に文字を描かせない（タイトル・テロップは編集で載せる）', '- 確認していない素材や情報を、確認したと書かない', '- 未検証の効果を断定しない');
-  lines.push('', '## 完成条件', `- 尺・比率・解像度・音声の扱いが上記のとおりであること（数値で確認してください）`, '- 動きの自然さと音の最終判断は利用者が行います。フレーム抽出の結果を添えて報告してください');
-  lines.push('', '## 結果の返し方', '次の形のJSONで返してください（工房の「保存・設定」から読み込めます）。', '```json', JSON.stringify({ format: 'video-prompt-studio/result-log', version: 1, projectId: p.id, revision: p.revision, service: 'muse', reportedAt: 'ISO8601', entries: [{ cutId: c.id, attempt: 1, method: rc.method, model: 'Muse Video', outcome: 'adopted | rejected | retry | replaced', reason: '', issues: [], fileName: '' }] }, null, 2), '```');
+  lines.push('', '## 禁止事項', '- 生成動画の中に文字を描かせない（タイトル・テロップは編集で載せる）', '- 確認していない素材や情報を、確認したと書かない', '- 未検証の効果を断定しない', '- アップスケールした映像を、高解像度で生成したと報告しない');
+  lines.push('', '## 完成条件', `- 尺・比率・完成品の解像度とfps・音声の扱いが上記のとおりであること（数値で確認してください）`, '- 動きの自然さと音の最終判断は利用者が行います。フレーム抽出の結果を添えて報告してください');
+  lines.push('', '## 結果の返し方', '次の形のJSONで返してください（工房に制作結果を記録するための形式です）。', '```json', JSON.stringify({ format: 'video-prompt-studio/result-log', version: 1, projectId: p.id, revision: p.revision, service: 'muse', reportedAt: 'ISO8601', entries: [{ cutId: c.id, attempt: 1, method: rc.method, model: 'Muse Video', outcome: 'adopted | rejected | retry | replaced', reason: '', issues: [], fileName: '', generated: { width: 0, height: 0, fps: 0 }, delivered: { width: 0, height: 0, fps: 0, upscaled: false, upscaleMethod: '' } }] }, null, 2), '```');
   lines.push('', '## 生成できない環境だった場合', '- 動画生成が使えない場合は、PIXAI向けのプロンプトへの切り替えか、静止画演出での納品を利用者に提案してください');
   const text = lines.join('\n');
   return {

@@ -130,3 +130,17 @@ describe('三面図・設定画', () => {
     expect(w.msg).not.toMatch(/保証|必ず|確実/);
   });
 });
+
+describe('Muse指示書：解像度とfps（v0.2.2補足）', () => {
+  it('生成はネイティブ出力、中間素材は実測、納品は完成品の形式に変換、アップスケールは区別', () => {
+    const p = proj('muse', 4, ['gaze_shift']);
+    const t = outputCut(p, kb, 0).sections[0].text;
+    expect(t).toMatch(/ネイティブ出力を超える解像度を、生成時に要求しない/);
+    expect(t).toMatch(/解像度とfpsを実測し、結果に記録/);
+    expect(t).toMatch(/完成品を 1080×1920・30fps に変換して納品/);
+    expect(t).toMatch(/「アップスケール」と明記/);
+    expect(t).toMatch(/アップスケールした映像を、高解像度で生成したと報告しない/);
+    expect(t).toMatch(/"upscaled": false/);
+    expect(t).not.toMatch(/読み込めます/);
+  });
+});
