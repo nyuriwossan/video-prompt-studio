@@ -51,15 +51,20 @@ const lookValues = z.object({
 const telopStyle = field(z.enum(['standard', 'band', 'title', 'subtle']));
 const opening = z.object({ kind: z.enum(['fade_black', 'fade_white']), sec: num.min(0).max(5) });
 
+const voiceIds = z.array(z.string().max(40)).max(5);
+const cutVoiceItem = z.object({ m: z.enum(['set', 'none']), v: voiceIds.optional() }).optional();
+
 const speech = z.object({
   kind: z.enum(['line', 'narration']),
   speakerId: id.optional(),
   source: field(z.enum(['generate', 'post'])),
   text: z.string().max(500),
   lang: z.enum(['ja', 'en', 'zh', 'ko', 'other']),
-  delivery: z.array(z.string().max(40)).max(5),
+  delivery: z.array(z.string().max(40)).max(10),
   deliveryEn: z.string().max(200).optional(),
   voiceEn: z.string().max(200).optional(),
+  voice: z.object({ pitch: cutVoiceItem, timbre: cutVoiceItem, age: cutVoiceItem, manner: cutVoiceItem, speed: cutVoiceItem, note: cutVoiceItem }).optional(),
+  legacyNotes: z.boolean().optional(),
   timing: z.object({ start: num, end: num }).optional(),
 });
 
@@ -138,6 +143,7 @@ export const projectSchema = z.object({
     allowedChanges: field(z.array(z.string().max(200)).max(30)),
     regenConditions: field(z.array(z.string().max(200)).max(30)),
     refAssetIds: z.array(id).max(20).optional(),
+    voice: z.object({ pitch: voiceIds.optional(), timbre: voiceIds.optional(), age: voiceIds.optional(), manner: voiceIds.optional(), speed: voiceIds.optional(), noteEn: z.string().max(200).optional() }).optional(),
   })).max(20),
   assetRefs: z.array(z.object({
     id,

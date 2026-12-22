@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { useStore, update } from '../store';
 import { hasSpeech, speechSupport, type Timeline } from '../model/timeline';
 import { labelJa } from '../engine/elements';
-import { blockedJa, DELIVERIES, editSpeech, LANGS, MAX_DELIVERY, setSpeechKind, setSpeechTiming, setSubtitle, SOURCE_JA, SPEECH_KIND_JA, speechSupportJa, speechTimeOf, subtitleOf } from '../engine/speech';
+import { blockedJa, editSpeech, LANGS, setSpeechKind, setSpeechTiming, setSubtitle, SOURCE_JA, SPEECH_KIND_JA, speechSupportJa, speechTimeOf, subtitleOf, voiceOf } from '../engine/speech';
 import type { Cut, Project, Speech, SpeechLang, SpeechSource } from '../model/types';
-import { Chips, Fold, TextField } from './common';
+import { Fold, TextField } from './common';
+import { VoiceBasic, VoiceDetail } from './Voice';
 import { TelopRow } from './Telops';
 import { Preview } from './Preview';
 
@@ -70,12 +71,8 @@ export function SpeechSection({ p, cut, tl, index }: { p: Project; cut: Cut; tl:
               </select>
             </label>
           </div>
-          <div>
-            <div className="sub" style={{ marginBottom: 4 }}>
-              話し方・感情（{MAX_DELIVERY}つまで・任意）
-            </div>
-            <Chips label="話し方・感情" multi max={MAX_DELIVERY} value={s.delivery} options={DELIVERIES.map((d) => ({ id: d.id, label: d.ja }))} onChange={(v) => edit((x) => void (x.delivery = v))} />
-          </div>
+          <VoiceBasic p={p} cut={cut} voice={voiceOf(p, cut)} />
+          <VoiceDetail p={p} cut={cut} />
 
           <div className="issue info" role="status" aria-label="このカットの音の扱い">
             {t?.source === 'post' || (!t && autoSource === 'post') ? (
@@ -117,7 +114,7 @@ export function SpeechSection({ p, cut, tl, index }: { p: Project; cut: Cut; tl:
             </>
           )}
 
-          <Fold title="発話タイミング・声の補足（詳細）" open={!!s.timing || !!s.deliveryEn || !!s.voiceEn} badge={s.timing ? <span className="badge">時刻の指定あり</span> : undefined}>
+          <Fold title="発話タイミング（詳細）" open={!!s.timing} badge={s.timing ? <span className="badge">時刻の指定あり</span> : undefined}>
             <div className="stack">
               <label className="row">
                 <input type="checkbox" checked={!!s.timing} onChange={(e) => update((d) => setSpeechTiming(d, kb, cut.id, e.target.checked))} />
@@ -136,8 +133,6 @@ export function SpeechSection({ p, cut, tl, index }: { p: Project; cut: Cut; tl:
               <small>
                 カットの開始を0秒とした時刻です（このカットは0〜{rc.D}秒）。{rc.method === 'video' && rc.useIn !== null && `生成クリップでは採用開始の${rc.useIn}秒を足した時刻になります。`}時刻は目安で、生成結果がぴったり合うとは限りません。
               </small>
-              <TextField label="話し方の補足（英語・任意）" value={s.deliveryEn ?? ''} placeholder="例：with a small laugh" onChange={(v) => edit((x) => void (x.deliveryEn = v.slice(0, 200) || undefined), 'dEn')} />
-              <TextField label="声の特徴（英語・任意）" value={s.voiceEn ?? ''} placeholder="例：a soft, low voice" onChange={(v) => edit((x) => void (x.voiceEn = v.slice(0, 200) || undefined), 'vEn')} hint="PIXAIの公式ガイドは、声の特徴を最初に書くよう勧めています。声を毎回同じにできるとは限りません。" />
             </div>
           </Fold>
           {hasSpeech(cut) && s.kind === 'line' && <small>{SPEECH_KIND_JA.line}を変えたら、字幕と編集指示書も一緒に変わります。</small>}

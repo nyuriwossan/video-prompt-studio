@@ -8,6 +8,7 @@ import { createCharacter } from '../model/defaults';
 import type { AssetRef, Character, MaterialType, Pronoun, Project } from '../model/types';
 import { Fold, TextField, Thumb, Dialog, ask, fmtBytes, useAssetUrl, CopyBox } from './common';
 import { RefSheetDialog } from './RefSheet';
+import { CharacterVoiceFold } from './Voice';
 import type { MaterialItem } from '../model/types';
 import { ModeASteps } from './App';
 
@@ -344,6 +345,7 @@ function CharacterEditor({ ch, index, expert }: { ch: Character; index: number; 
         リファレンスシートのプロンプトを作る
       </button>
       {sheet && <RefSheetDialog characterId={ch.id} onClose={() => setSheet(false)} />}
+      <CharacterVoiceFold ch={ch} />
       {expert && <TextField label="外見の英語記述（画像生成用・任意）" multiline value={ch.descEn ?? ''} onChange={(v) => set((c) => void (c.descEn = v.slice(0, 3000)), 'desc')} />}
     </div>
   );

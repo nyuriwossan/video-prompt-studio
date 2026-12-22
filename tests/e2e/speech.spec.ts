@@ -38,12 +38,13 @@ test('モードA：セリフ→字幕の簡易設定→プレビュー→出力�
   await s.getByRole('button', { name: 'キャラクターのセリフ' }).click();
   await expect(s.getByLabel('話者')).toContainText('お任せ（ユリ）');
   await s.getByRole('textbox', { name: /発話内容/ }).fill('ただいま。');
+  await s.getByText('声の詳細').click();
   await s.getByRole('button', { name: '小さな声で' }).click();
   await expect(s.getByRole('status', { name: 'このカットの音の扱い' })).toContainText('声は動画と一緒に生成します');
   await s.getByLabel('字幕に入れる（編集で載せる）').check();
   await expect(s.getByLabel('字幕の文面')).toHaveValue('ただいま。');
   // 時刻を指定すると字幕も動く
-  await s.getByText('発話タイミング・声の補足（詳細）').click();
+  await s.getByText('発話タイミング（詳細）').click();
   await s.getByLabel('発話の時刻を指定する').check();
   await s.getByLabel('発話の開始').fill('1');
   await s.getByLabel('発話の終了').fill('2.5');
@@ -86,7 +87,7 @@ test('モードA：セリフ→字幕の簡易設定→プレビュー→出力�
   const plan = page.getByRole('region', { name: '編集指示書' });
   await expect(plan).toContainText('セリフ字幕（カット1）：「ただいま。」1〜3秒、上のセーフゾーン内、スタイル「帯」');
   const [dl] = await Promise.all([page.waitForEvent('download'), plan.getByRole('button', { name: 'speech.csv' }).click()]);
-  expect(fs.readFileSync((await dl.path())!, 'utf8')).toContain('ただいま。,ja,小さな声で,generate,1,3,specified,1,3,use,yes');
+  expect(fs.readFileSync((await dl.path())!, 'utf8')).toContain('ただいま。,ja,小さな声で,generate,1,3,specified,1,3,use,yes,');
   await shot(page, '03-modeA-output');
 
   await expect(page.locator('.topbar')).toContainText('保存済み', { timeout: 5000 });
@@ -220,5 +221,142 @@ test('旧形式（版2）で保存したプロジェクトを開ける。セリ�
   expect(kinds).toEqual(v2.telops.map((t: any) => (t.styleId.v === 'title' ? 'title' : 'effect')));
   await page.locator('.cut-row').first().getByRole('button', { name: '編集', exact: true }).click();
   await expect(speech(page).getByRole('button', { name: 'なし', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('声の設定：キャラクターに登録→カットに引き継ぐ→このカットだけ変更→指定しない→引き継ぎに戻す→Undo・再読み込み', async ({ page }) => {
+  await page.goto('/video-prompt-studio/staging/');
+  await page.getByRole('button', { name: /手持ちの画像を動かす/ }).click();
+  await page.getByRole('textbox', { name: '名前' }).first().fill('レン');
+  await page.getByText('声（任意）').click();
+  const chara = (n: string) => page.getByRole('group', { name: `${n}（キャラクター）` });
+  await expect(page.getByText('声の指定が効くかは未検証です。同じ声になることは保証できません。').first()).toBeVisible();
+  await chara('声の高さ').getByRole('button', { name: 'やや低い' }).click();
+  await chara('声質').getByRole('button', { name: 'やわらかい' }).click();
+  await chara('声質').getByRole('button', { name: '艶のある' }).click();
+  await chara('声質').getByRole('button', { name: 'ハスキー' }).click();
+  await expect(page.getByText('2つまで選べます')).toBeVisible();
+  await chara('口調').getByRole('button', { name: 'ていねいに' }).click();
+  await noSideScroll(page);
+  await shot(page, '10-character-voice');
+
+  await tab(page, 'カット');
+  const s = speech(page);
+  await s.getByRole('button', { name: 'キャラクターのセリフ' }).click();
+  await s.getByRole('textbox', { name: /発話内容/ }).fill('あなたの望みを聞かせてください。');
+  // 基本に出るのは口調と感情だけ。詳細は畳まれている
+  await expect(s.getByLabel('口調の選び方')).toHaveValue('inherit');
+  await expect(s.getByLabel('口調の選び方').locator('option')).toHaveText(['キャラクター設定を引き継ぐ', 'このカットだけ変更する', '指定しない（AIにお任せ）']);
+  await expect(s.locator('[data-voice=manner] [data-inherited]')).toHaveText('ていねいに（レンの設定）');
+  // 選択肢の文字が、欄の幅で切れない
+  const fits = (l: string) => s.getByLabel(l).evaluate((e: HTMLSelectElement) => { const c = document.createElement('canvas').getContext('2d')!; const st = getComputedStyle(e); c.font = st.font; return Math.max(...[...e.options].map((o) => c.measureText(o.text).width)) + parseFloat(st.paddingLeft) + parseFloat(st.paddingRight) <= e.clientWidth; });
+  expect(await fits('口調の選び方')).toBe(true);
+  await expect(s.getByLabel('声の高さの選び方')).toBeHidden();
+  await expect(s.getByRole('note', { name: '使われる声' })).toHaveText('声：やや低い（キャラクター設定）／やわらかい・艶のある（キャラクター設定）');
+  await s.getByRole('group', { name: '感情' }).getByRole('button', { name: '切なげに' }).click();
+  await shot(page, '11-cut-voice-basic');
+  await s.getByText('声の詳細').click();
+  await expect(s.locator('[data-voice=age] [data-inherited]')).toHaveText('登録なし：AIにお任せ');
+  // このカットだけ変更：引き継いでいた値から始まる
+  await s.getByLabel('声の高さの選び方').selectOption('set');
+  await expect(s.getByRole('group', { name: '声の高さ' }).getByRole('button', { name: 'やや低い' })).toHaveAttribute('aria-pressed', 'true');
+  await s.getByRole('group', { name: '声の高さ' }).getByRole('button', { name: '高い', exact: true }).click();
+  await s.getByLabel('声質の選び方').selectOption('none');
+  await expect(s.getByRole('note', { name: '使われる声' })).toHaveText('声：高い（このカット）');
+  await expect(s.getByText('このカットの指定 2')).toBeVisible();
+  await s.getByLabel('発話速度の選び方').selectOption('set');
+  await s.getByRole('group', { name: '発話速度' }).getByRole('button', { name: 'やや速め' }).click();
+  await noSideScroll(page);
+  await shot(page, '12-cut-voice-detail');
+  for (const b of await s.locator('button:visible, select:visible').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(36);
+  // 引き継ぎに戻す → 元に戻す → やり直す
+  await s.getByLabel('声の高さの選び方').selectOption('inherit');
+  await expect(s.getByRole('note', { name: '使われる声' })).toContainText('やや低い（キャラクター設定）');
+  await undo(page);
+  await expect(s.getByLabel('声の高さの選び方')).toHaveValue('set');
+  await page.getByRole('button', { name: 'やり直す' }).click();
+  await expect(s.getByLabel('声の高さの選び方')).toHaveValue('inherit');
+
+  await tab(page, '出力');
+  await page.getByRole('radio', { name: /^PIXAI 動画/ }).click();
+  await expect(page.getByTestId('out-英語プロンプト（Prompt欄）')).toContainText('a slightly low voice, polite, wistful, slightly fast pace: "あなたの望みを聞かせてください。"');
+  await expect(page.locator('main')).toContainText('同じ声になることは保証できません');
+
+  await expect(page.locator('.topbar')).toContainText('保存済み', { timeout: 5000 });
+  await page.reload();
+  await page.getByRole('button', { name: /画像から動画/ }).first().click();
+  await speech(page).getByText('声の詳細').click();
+  await expect(speech(page).getByLabel('声質の選び方')).toHaveValue('none');
+  await expect(speech(page).getByRole('note', { name: '使われる声' })).toHaveText('声：やや低い（キャラクター設定）／やや速め（このカット）');
+  // 矛盾は参考表示。出力は止まらない
+  await speech(page).getByLabel('口調の選び方').selectOption('set');
+  await speech(page).getByRole('group', { name: '口調' }).getByRole('button', { name: 'くだけた' }).click();
+  await expect(page.getByLabel('警告とエラー')).toContainText('食い違いそうな組み合わせ');
+});
+
+test('ナレーション：声の主がなければAIにお任せと表示し、選ぶとその人の声を引き継ぐ', async ({ page }) => {
+  await page.goto('/video-prompt-studio/staging/');
+  await page.getByRole('button', { name: /手持ちの画像を動かす/ }).click();
+  await page.getByRole('textbox', { name: '名前' }).first().fill('レン');
+  await page.getByText('声（任意）').click();
+  await page.getByRole('group', { name: '口調（キャラクター）' }).getByRole('button', { name: '威厳のある' }).click();
+  await tab(page, 'カット');
+  const s = speech(page);
+  await s.getByRole('button', { name: 'ナレーション' }).click();
+  await expect(s.locator('[data-voice=manner] [data-inherited]')).toHaveText('声の主が未選択：AIにお任せ');
+  await s.getByLabel('声の主').selectOption({ label: 'レン' });
+  await expect(s.locator('[data-voice=manner] [data-inherited]')).toHaveText('威厳のある（レンの設定）');
+});
+
+test('キャラクターの削除：登録した声は、そのカットの出力から消える。カットで選んだ値は残り、元に戻すと戻る', async ({ page }) => {
+  await page.goto('/video-prompt-studio/staging/');
+  await page.getByRole('button', { name: /手持ちの画像を動かす/ }).click();
+  await page.getByRole('textbox', { name: '名前' }).first().fill('レン');
+  await page.getByRole('button', { name: /キャラクターを追加/ }).click();
+  await page.getByRole('textbox', { name: '名前' }).nth(1).fill('ミラ');
+  await page.getByText('声（任意）').nth(1).click();
+  await page.getByRole('group', { name: '口調（キャラクター）' }).getByRole('button', { name: '威厳のある' }).click();
+  await tab(page, 'カット');
+  const s = speech(page);
+  await s.getByRole('button', { name: 'ナレーション' }).click();
+  await s.getByRole('textbox', { name: /発話内容/ }).fill('夜が明ける。');
+  await s.getByLabel('声の主').selectOption({ label: 'ミラ' });
+  await s.getByRole('group', { name: '感情' }).getByRole('button', { name: '切なげに' }).click();
+  await expect(s.locator('[data-voice=manner] [data-inherited]')).toHaveText('威厳のある（ミラの設定）');
+
+  await tab(page, '素材');
+  await page.getByRole('button', { name: '削除', exact: true }).last().click();
+  await page.getByRole('dialog').getByRole('button', { name: '削除', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '名前' })).toHaveCount(1);
+  await tab(page, 'カット');
+  await expect(s.locator('[data-voice=manner] [data-inherited]')).toHaveText('声の主が未選択：AIにお任せ');
+  await expect(s.getByRole('group', { name: '感情' }).getByRole('button', { name: '切なげに' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(s.getByRole('textbox', { name: /発話内容/ })).toHaveValue('夜が明ける。');
+  await undo(page);
+  await expect(s.locator('[data-voice=manner] [data-inherited]')).toHaveText('威厳のある（ミラの設定）');
+});
+
+test('v0.4.0（版3）で保存したプロジェクトを開ける。話し方は「このカットだけ変更する」として残る', async ({ page }) => {
+  const v3 = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'unit', 'fixtures', 'v3_projects.json'), 'utf8')).words;
+  await page.goto('/video-prompt-studio/staging/');
+  await expect(page.getByText('あなたの世界を、動き出す物語に。')).toBeVisible();
+  await page.evaluate(
+    (p) =>
+      new Promise<void>((ok, ng) => {
+        const r = indexedDB.open('video-prompt-studio:staging:v1');
+        r.onerror = () => ng(r.error);
+        r.onsuccess = () => {
+          const tx = r.result.transaction('projects', 'readwrite');
+          tx.objectStore('projects').put(p, p.id);
+          tx.oncomplete = () => (r.result.close(), ok());
+          tx.onerror = () => ng(tx.error);
+        };
+      }),
+    { ...v3, mode: 'pv', name: '版3の作品', updatedAt: new Date().toISOString() },
+  );
+  await page.reload();
+  await page.getByRole('button', { name: /版3の作品/ }).first().click();
+  await page.locator('.cut-row').first().getByRole('button', { name: '編集', exact: true }).click();
+  await expect(speech(page).getByLabel('口調の選び方')).toHaveValue('set');
+  await expect(speech(page).getByRole('group', { name: '口調' }).getByRole('button', { name: '落ち着いて' })).toHaveAttribute('aria-pressed', 'true');
 });
 void os;

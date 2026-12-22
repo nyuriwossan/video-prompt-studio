@@ -46,6 +46,33 @@ export interface KeepItem {
   locked: boolean;
 }
 
+/** キャラクターに登録でき、カットに引き継ぐ声の項目（値は engine/voice.ts の VOICE_WORDS のID） */
+export type VoiceItem = 'pitch' | 'timbre' | 'age' | 'manner' | 'speed';
+/** note = 声の特徴の自由入力 */
+export type VoiceKey = VoiceItem | 'note';
+export interface CharacterVoice {
+  pitch?: string[];
+  timbre?: string[];
+  age?: string[];
+  manner?: string[];
+  speed?: string[];
+  /** 声の特徴（英語の自由入力） */
+  noteEn?: string;
+}
+/**
+ * カットでの声の指定。項目がなければ「キャラクター設定を引き継ぐ」。
+ * set=このカットだけ変更する／none=指定しない（AIにお任せ）。
+ * 口調の値は Speech.delivery に、声の特徴の値は Speech.voiceEn に入る（v0.4.0 から続く入れ場所）。
+ */
+export interface CutVoice {
+  pitch?: { m: 'set' | 'none'; v?: string[] };
+  timbre?: { m: 'set' | 'none'; v?: string[] };
+  age?: { m: 'set' | 'none'; v?: string[] };
+  manner?: { m: 'set' | 'none'; v?: string[] };
+  speed?: { m: 'set' | 'none'; v?: string[] };
+  note?: { m: 'set' | 'none'; v?: string[] };
+}
+
 export interface Character {
   id: string;
   name: string;
@@ -61,6 +88,8 @@ export interface Character {
    * カット単位の refs と合わせて使う。
    */
   refAssetIds?: string[];
+  /** 基本の声（v0.5.0）。話者にしたカットに引き継ぐ。同じ声の再現を保証するものではない */
+  voice?: CharacterVoice;
 }
 
 export interface AssetAttrs {
@@ -169,12 +198,16 @@ export interface Speech {
   /** 発話内容。入力した原文のまま出力する */
   text: string;
   lang: SpeechLang;
-  /** 話し方・感情（engine/speech.ts の DELIVERIES のID） */
+  /** 口調・発声方法・感情（engine/voice.ts の VOICE_WORDS のID。選んだ順に出力する） */
   delivery: string[];
   /** 話し方の補足（英語） */
   deliveryEn?: string;
   /** 声の特徴（英語。PIXAI の公式書式で最初に書く項目） */
   voiceEn?: string;
+  /** 声の項目ごとの上書き（v0.5.0） */
+  voice?: CutVoice;
+  /** v0.4.0 で書いた自由入力。v0.4.0 が出していた範囲にだけ出力する（声の設定を編集すると外れる） */
+  legacyNotes?: boolean;
   /** 発話の区間。完成映像でのカットの開始からの秒。なければカット全体を目安にする */
   timing?: { start: number; end: number };
 }

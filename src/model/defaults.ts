@@ -5,8 +5,9 @@ import { APP_VERSION } from '../env';
 /**
  * 版2：演出スタイル・だれの動作か・冒頭のフェードインを追加（項目の追加だけ。版1の内容はそのまま）
  * 版3：セリフ・ナレーション（cut.speech）と、テロップの種類（telop.kind）を追加
+ * 版4：キャラクターの声（character.voice）と、カットごとの上書き（speech.voice）を追加
  */
-export const PROJECT_VERSION = 3;
+export const PROJECT_VERSION = 4;
 
 export function uid(prefix: string): string {
   const r = crypto.getRandomValues(new Uint8Array(6));

@@ -7,6 +7,7 @@ import type { Cut, Project, Speech, SpeechLang, Telop } from '../model/types';
 import { computeTimeline, hasSpeech, ms, speechSupport, speechWindow, type Issue, type SpeechTime, type Timeline } from '../model/timeline';
 import { auto, isSet, uid } from '../model/defaults';
 import { labelEn, labelJa } from './elements';
+import { deliveryAdv, deliveryInJa, hasVoiceSpec, resolveVoice, speedEn, speedJa, VOICE_CAUTION_JA, voiceConflicts, voicePhraseEn, voicePhraseJa, voiceSpecJa, type ResolvedVoice } from './voice';
 
 export const SPEECH_KIND_JA = { line: 'セリフ', narration: 'ナレーション' } as const;
 export const SOURCE_JA = { generate: '動画と一緒に生成する', post: '別に用意した音声を後編集で重ねる' } as const;
@@ -20,26 +21,9 @@ export const LANGS: { v: SpeechLang; ja: string; en: string }[] = [
 const langJa = (l: SpeechLang) => LANGS.find((x) => x.v === l)!.ja;
 const langEn = (l: SpeechLang) => LANGS.find((x) => x.v === l)!.en;
 
-/** 話し方・感情。adv は「says 〜」に続く形、tone は PIXAI の書式で声の後に並べる形。言い回しは工房の設計案（未検証） */
-export const DELIVERIES: { id: string; ja: string; adv: string; tone: string }[] = [
-  { id: 'calm', ja: '落ち着いて', adv: 'calmly', tone: 'calm' },
-  { id: 'gentle', ja: 'やさしく', adv: 'gently', tone: 'gentle' },
-  { id: 'quiet', ja: '小さな声で', adv: 'quietly', tone: 'quiet' },
-  { id: 'whisper', ja: 'ささやくように', adv: 'in a whisper', tone: 'whispering' },
-  { id: 'cheerful', ja: '元気に', adv: 'cheerfully', tone: 'cheerful' },
-  { id: 'happy', ja: 'うれしそうに', adv: 'happily', tone: 'happy' },
-  { id: 'sad', ja: '悲しそうに', adv: 'sadly', tone: 'sad' },
-  { id: 'serious', ja: '真剣に', adv: 'in a serious tone', tone: 'serious' },
-  { id: 'angry', ja: '怒った声で', adv: 'angrily', tone: 'angry' },
-  { id: 'trembling', ja: '震える声で', adv: 'in a trembling voice', tone: 'trembling' },
-  { id: 'playful', ja: 'いたずらっぽく', adv: 'playfully', tone: 'playful' },
-  { id: 'breathless', ja: '息を切らして', adv: 'out of breath', tone: 'out of breath' },
-];
-export const MAX_DELIVERY = 2;
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
-const deliveriesOf = (s: Speech) => s.delivery.map((id) => DELIVERIES.find((d) => d.id === id)).filter(Boolean) as typeof DELIVERIES;
 /** 英語の補足。日本語が混じるものは、読み上げられる恐れがあるためプロンプトに入れない（注意で知らせる） */
-const enOnly = (t?: string) => (t?.trim() && !JA.test(t) ? t.trim().replace(/[.。]+$/, '') : '');
+export const englishOnly = (t?: string) => (t?.trim() && !JA.test(t) ? t.trim().replace(/[.。]+$/, '') : '');
 
 /** 原文を引用符で囲む。原文の文字は変えない（原文に " があれば “ ” を、「 があれば『 』を使う） */
 export function quoteEn(t: string): string {
@@ -59,13 +43,18 @@ export function speakerOf(p: Project, c: Cut) {
   const id = s.speakerId ?? (s.kind === 'line' && c.subjects.length === 1 ? c.subjects[0] : undefined);
   return p.characters.find((x) => x.id === id);
 }
+/** そのキャラクターが話すカット（1から数えた番号） */
+export const cutsWithSpeaker = (p: Project, charaId: string): number[] => p.cuts.flatMap((c, i) => (c.speech && speakerOf(p, c)?.id === charaId ? [i + 1] : []));
 export function speakerJa(p: Project, c: Cut): string {
   const ch = speakerOf(p, c);
   if (c.speech!.kind === 'narration') return ch ? `${labelJa(p, ch)}（画面外の声）` : '画面外の語り手';
   return ch ? labelJa(p, ch) : '話者（未指定）';
 }
-export function deliveryJa(s: Speech): string {
-  return [...deliveriesOf(s).map((d) => d.ja), s.deliveryEn?.trim(), s.voiceEn?.trim() ? `声：${s.voiceEn.trim()}` : ''].filter(Boolean).join('、');
+/** そのカットで使われる声（キャラクター設定の引き継ぎを含む） */
+export const voiceOf = (p: Project, c: Cut): ResolvedVoice => resolveVoice(c.speech!, speakerOf(p, c));
+export function deliveryJa(p: Project, c: Cut): string {
+  const v = voiceOf(p, c);
+  return [...deliveryInJa(v), c.speech!.deliveryEn?.trim(), v.note.text ? `声：${v.note.text}` : ''].filter(Boolean).join('、');
 }
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 /** 引用のすぐ後に句点を補うか（原文の終わりに句読点があれば補わない） */
@@ -75,22 +64,26 @@ const endEn = (t: string) => (/[.!?。！？…]$/.test(t.trim()) ? '' : '.');
 export function speechSentence(p: Project, c: Cut, atSec: number | null): { en: string; ja: string } {
   const s = c.speech!;
   const ch = speakerOf(p, c);
-  const how = [deliveriesOf(s).map((d) => d.adv).join(' and '), enOnly(s.deliveryEn)].filter(Boolean).join(', ');
+  const v = voiceOf(p, c);
+  const pace = speedEn(v);
+  const how = [[deliveryAdv(v), pace && `at ${pace}`].filter(Boolean).join(' '), englishOnly(s.deliveryEn)].filter(Boolean).join(', ');
   const lang = langEn(s.lang) ? `in ${langEn(s.lang)}` : '';
   const tail = [how, lang].filter(Boolean).join(' ');
-  const howJa = deliveriesOf(s).map((d) => d.ja).join('、');
+  const howJa = [voicePhraseJa(v), ...deliveryInJa(v), speedJa(v)].filter(Boolean).join('、');
+  // 声の説明。ナレーションの自由入力は、v0.4.0 のデータでは出していなかったので、そのまま出さない
+  const voice = [voicePhraseEn(v), s.kind === 'narration' && s.legacyNotes ? '' : englishOnly(v.note.text)].filter(Boolean).join(', ');
+  const withVoice = voice ? `, with ${voice},` : '';
   const says = `${tail ? ` ${tail}` : ''}, ${quoteEn(s.text)}${endEn(s.text)}`;
   const at = atSec !== null ? `Around ${atSec} seconds, ` : '';
   const atJa = atSec !== null ? `約${atSec}秒から、` : '';
   const jaTail = `${howJa ? `${howJa}、` : ''}${s.lang === 'other' ? '' : `${langJa(s.lang)}で`}${quoteJa(s.text)}と話す。`;
   if (s.kind === 'narration') {
-    const who = ch ? `${labelEn(p, ch)}'s voice, off-screen,` : 'an off-screen narrator';
+    const who = ch ? `${labelEn(p, ch)}'s voice, off-screen${withVoice || ','}` : `an off-screen narrator${withVoice}`;
     const en = at + (at ? who : cap(who)) + ' says' + says + (c.subjects.length ? ' Everyone on screen stays silent with a closed mouth.' : '');
     return { en, ja: `${atJa}${ch ? `${labelJa(p, ch)}の声が画面の外から` : '画面の外の語り手が'}、${jaTail}${c.subjects.length ? '画面に映る人物は、口を閉じたまま話さない。' : ''}` };
   }
   const who = ch ? labelEn(p, ch) : 'the character';
-  const voice = enOnly(s.voiceEn);
-  return { en: at + (at ? who : cap(who)) + (voice ? `, with ${voice},` : '') + ' says' + says, ja: `${atJa}${ch ? labelJa(p, ch) : '人物'}が、${jaTail}` };
+  return { en: at + (at ? who : cap(who)) + withVoice + ' says' + says, ja: `${atJa}${ch ? labelJa(p, ch) : '人物'}が、${jaTail}` };
 }
 
 /** PIXAI の公式書式：声の特徴、感情、引用符で囲んだセリフ（その言語の文字で書く） */
@@ -98,7 +91,8 @@ export function speechPixai(p: Project, c: Cut, t: SpeechTime): string {
   const s = c.speech!;
   const ch = speakerOf(p, c);
   const who = s.kind === 'narration' ? (ch ? `${labelEn(p, ch)} off-screen` : 'off-screen narrator') : ch ? labelEn(p, ch) : '';
-  const head = ['Voice line', who, enOnly(s.voiceEn), ...deliveriesOf(s).map((d) => d.tone), enOnly(s.deliveryEn)].filter(Boolean).join(', ');
+  const v = voiceOf(p, c);
+  const head = ['Voice line', who, voicePhraseEn(v), englishOnly(v.note.text), ...v.delivery.map((d) => d.en), speedEn(v).replace(/^an? /, ''), englishOnly(s.deliveryEn)].filter(Boolean).join(', ');
   const seg = t.auto || t.clipStart === null ? '' : `[${t.clipStart}s-${t.clipEnd}s]: `;
   return `${seg}${head}: ${quoteEn(s.text)}`;
 }
@@ -126,7 +120,7 @@ export function speechNotices(p: Project, kb: KB, tl: Timeline, i: number): stri
   const t = speechTimeOf(tl, p.cuts[i].id);
   if (!t) return [];
   if (t.source === 'post') return ['このカットの音声は後編集で重ねます。生成プロンプトには入れていません（文面と時刻は編集指示書にあります）。'];
-  return [speechSupportJa(p, kb), 'セリフ付きの生成は、工房の実践検証ではまだ試していません（未検証）。話し方の書き方は工房の設計案です。'];
+  return [speechSupportJa(p, kb), 'セリフ付きの生成は、工房の実践検証ではまだ試していません（未検証）。話し方の書き方は工房の設計案です。', ...(hasVoiceSpec(voiceOf(p, p.cuts[i])) ? [VOICE_CAUTION_JA] : [])];
 }
 
 /** 設定メモに足す行 */
@@ -135,7 +129,7 @@ export function speechMemo(p: Project, c: Cut, t: SpeechTime | undefined): strin
   const s = c.speech!;
   const k = SPEECH_KIND_JA[s.kind];
   if (t.source === 'post') return [`${k}：後編集で重ねる（生成プロンプトには入れていない。生成音声の設定とは別）`];
-  return [`${k}：動画と一緒に生成する（${langJa(s.lang)}・${speakerJa(p, c)}）${t.clipStart !== null ? `。クリップ内の${t.clipStart}〜${t.clipEnd}秒${t.auto ? '（時刻の指定なし。採用区間の目安）' : ''}` : ''}`];
+  return [`${k}：動画と一緒に生成する（${langJa(s.lang)}・${speakerJa(p, c)}）${t.clipStart !== null ? `。クリップ内の${t.clipStart}〜${t.clipEnd}秒${t.auto ? '（時刻の指定なし。採用区間の目安）' : ''}` : ''}`, ...(voiceSpecJa(voiceOf(p, c)) ? [`声の指定：${voiceSpecJa(voiceOf(p, c))}（未検証。同じ声になる保証はない）`] : [])];
 }
 /** PIXAI の音声設定（Add Audio）。モデルの対応とは別の、送信時に選ぶ設定 */
 export function pixaiAudioSetting(c: Cut, t: SpeechTime | undefined): string | null {
@@ -152,6 +146,7 @@ export function speechChecks(p: Project, c: Cut, t: SpeechTime | undefined): str
     `発話が採用区間（クリップの${ms(t.clipStart! - t.inStart)}秒から使う）に収まっているか。実際の時刻を記録し、字幕を合わせ直す`,
     c.speech!.kind === 'line' ? `${speakerJa(p, c)}の口の動きが合い、ほかの人物が話していないか` : '画面に映る人物の口が動いていないか',
     '音楽や、画面の中の文字が入っていないか',
+    ...(hasVoiceSpec(voiceOf(p, c)) ? ['声の高さ・声質・年齢感・速さが希望に近いか（指定が効くかは未検証）'] : []),
   ];
 }
 
@@ -164,9 +159,11 @@ export function speechEditLines(p: Project, tl: Timeline): string[] {
   for (const t of tl.speeches) {
     const c = p.cuts[t.index];
     const s = c.speech!;
-    const how = deliveryJa(s);
+    const how = deliveryJa(p, c);
+    const spec = voiceSpecJa(voiceOf(p, c));
     L.push('', `### カット${t.index + 1}：${SPEECH_KIND_JA[s.kind]}（${speakerJa(p, c)}）`);
     L.push(`- 文面：${quoteJa(oneLine(s.text))}（${langJa(s.lang)}）${how ? `　話し方：${how}` : ''}`);
+    if (spec) L.push(`- 声の希望：${spec}（${t.source === 'generate' ? '生成プロンプトに書いた希望' : '録音や読み上げ音声を選ぶときの目安'}。同じ声になる保証はない）`);
     L.push(`- 完成映像での時刻：${t.start}〜${t.end}秒${t.auto ? '（時刻の指定なし。カット全体を目安にした値）' : ''}`);
     if (t.source === 'generate') {
       const mode = tl.cuts[t.index].genAudio;
@@ -196,13 +193,13 @@ export function duckRanges(tl: Timeline): { start: number; end: number; cuts: nu
   return out;
 }
 
-export const SPEECH_CSV_HEAD = ['project_id', 'revision', 'cut_no', 'cut_id', 'kind', 'speaker', 'text', 'lang', 'delivery', 'voice_source', 'start_sec', 'end_sec', 'timing', 'clip_start_sec', 'clip_end_sec', 'gen_audio', 'subtitle'];
+export const SPEECH_CSV_HEAD = ['project_id', 'revision', 'cut_no', 'cut_id', 'kind', 'speaker', 'text', 'lang', 'delivery', 'voice_source', 'start_sec', 'end_sec', 'timing', 'clip_start_sec', 'clip_end_sec', 'gen_audio', 'subtitle', 'voice'];
 export function speechRows(p: Project, tl: Timeline): unknown[][] {
   return tl.speeches.map((t) => {
     const c = p.cuts[t.index];
     const s = c.speech!;
     const tc = tl.cuts[t.index];
-    return [p.id, p.revision, t.index + 1, c.id, s.kind, speakerJa(p, c), s.text.trim(), s.lang, deliveryJa(s), t.source, t.start, t.end, t.auto ? 'estimate' : 'specified', t.source === 'generate' ? t.clipStart : '', t.source === 'generate' ? t.clipEnd : '', tc.method === 'video' ? tc.genAudio : '', subtitleOf(p, c.id) ? 'yes' : 'no'];
+    return [p.id, p.revision, t.index + 1, c.id, s.kind, speakerJa(p, c), s.text.trim(), s.lang, deliveryJa(p, c), t.source, t.start, t.end, t.auto ? 'estimate' : 'specified', t.source === 'generate' ? t.clipStart : '', t.source === 'generate' ? t.clipEnd : '', tc.method === 'video' ? tc.genAudio : '', subtitleOf(p, c.id) ? 'yes' : 'no', voiceSpecJa(voiceOf(p, c))];
   });
 }
 
@@ -330,7 +327,12 @@ export function speechIssues(p: Project, kb: KB, tl: Timeline): Issue[] {
       const sec = ms(t.inEnd - t.inStart);
       if (n / JA_CHARS_PER_SEC > sec + 1e-9) add('info', 'SPEECH_LONG', `発話の区間（${sec}秒）に対して、文面が${n}字あります。1秒${JA_CHARS_PER_SEC}字で読むと約${Math.ceil((n / JA_CHARS_PER_SEC) * 10) / 10}秒です。話す速さには個人差があるため、参考としての表示です。`, ['文を短くする', 'カットの尺を延ばす', '速く話す想定なら、このままでよい']);
     }
-    if ([s.deliveryEn, s.voiceEn].some((x) => x && JA.test(x))) add('warning', 'SPEECH_NOTE_JA', '話し方の補足か声の特徴に日本語が入っています。読み上げられる恐れがあるため、プロンプトには入れていません。', ['英語で書く', '「話し方・感情」の選択肢を使う']);
+    const v = voiceOf(p, c);
+    if ([s.deliveryEn, v.note.text].some((x) => x && JA.test(x))) add('warning', 'SPEECH_NOTE_JA', '話し方の補足か声の特徴に日本語が入っています。読み上げられる恐れがあるため、プロンプトには入れていません。', ['英語で書く', '「声の詳細」の選択肢を使う']);
+    const conf = voiceConflicts(v);
+    if (conf.length) add('info', 'VOICE_CONFLICT', `声の指定に、食い違いそうな組み合わせがあります：${conf.join('、')}。工房の判断による参考の表示で、出力はそのまま行います。`, ['どちらかを外す', '意図した組み合わせなら、このままでよい']);
+    if (v.withheld.length) add('warning', 'VOICE_WITHHELD', `年齢感が「${v.items.age.words.map((x) => x.ja).join('・')}」のため、${v.withheld.map((x) => `「${x.ja}」`).join('')}は出力に入れていません。`, ['別の語を選ぶ', '年齢感を大人にする']);
+    if (s.legacyNotes && t.source === 'generate' && (p.output.target === 'muse' || (s.kind === 'narration' && s.voiceEn && p.output.target !== 'pixai'))) add('info', 'VOICE_LEGACY_NOTE', 'v0.4.0 で書いた自由入力（声の特徴・話し方の補足）の一部は、以前と同じく、この出力先の文には入れていません。', ['このカットの声の設定を編集すると、入るようになる', '今までの出力を保つなら、このままでよい']);
     const text = s.text.trim();
     if (text.length >= 4 && [c.freeJa, c.freeEn, ...(c.beats ?? []).flatMap((b) => [b.textJa, b.textEn])].some((x) => x?.includes(text))) add('warning', 'SPEECH_DUP', `自由入力か時間の区切りにも、同じ${k}が書かれています。公式ガイド（Muse Video 2）は、同じセリフを1回だけ書くよう求めています。`, ['自由入力のほうを消す']);
     // 字幕：手で直した時間が発話とずれていないか

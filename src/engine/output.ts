@@ -8,7 +8,8 @@ import { buildElements, fitElements, afterChecks, cutContext, type El } from './
 import { materialPath } from '../storage/archive';
 import { effectiveRefs, unitsOf, ATTACH_ROLE_JA } from './refs';
 import { unitPrompt } from './production';
-import { oneLine, pixaiAudioSetting, quoteJa, speakerJa, speechChecks, speechMemo, speechNotices, speechPixai, speechSentence, speechTimeOf, subtitleOf, SPEECH_KIND_JA } from './speech';
+import { hasVoiceSpec, VOICE_CAUTION_JA } from './voice';
+import { englishOnly, voiceOf, oneLine, pixaiAudioSetting, quoteJa, speakerJa, speechChecks, speechMemo, speechNotices, speechPixai, speechSentence, speechTimeOf, subtitleOf, SPEECH_KIND_JA } from './speech';
 import { APP_VERSION } from '../env';
 
 export interface OutSection {
@@ -296,6 +297,10 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
   }
   if (st?.source === 'generate') {
     lines.push('', '## 音声', `- ${GEN_AUDIO_JA[rc.genAudio]}`, `- ${SPEECH_KIND_JA[c.speech!.kind]}：「生成の指示」にある文面を、一字も変えずに1回だけ話させてください。動画生成のプロンプトでは、話者の名前を書き、セリフを引用符で囲んでください`, '- 引用符の中は読み上げる内容です。画面の文字として描かせないでください', `- 発話の目安：クリップ内の${st.clipStart}〜${st.clipEnd}秒${st.auto ? '（時刻の指定なし。採用区間の目安）' : ''}。実際の発話時刻を結果に書いてください`);
+    const v = voiceOf(p, c);
+    const notes = c.speech!.legacyNotes ? [] : [englishOnly(v.note.text), englishOnly(c.speech!.deliveryEn)].filter(Boolean);
+    if (notes.length) lines.push(`- 声と話し方の補足（英語のまま渡します）：${notes.join('／')}`);
+    if (hasVoiceSpec(v) || notes.length) lines.push(`- 声の指定は希望です。${VOICE_CAUTION_JA}`);
   } else lines.push('', '## 音声', `- ${GEN_AUDIO_JA[rc.genAudio]}。生成直後のクリップには、無音を指示しても音声が付くことがあるため、納品前に確認してください`);
   if (st?.source === 'post')
     lines.push('', '## 編集で重ねる音声（生成プロンプトには書かない）', `- ${SPEECH_KIND_JA[c.speech!.kind]}（${speakerJa(p, c)}）：${quoteJa(oneLine(c.speech!.text))}`, `- このカットの開始から${st.inStart}〜${st.inEnd}秒${st.auto ? '（時刻の指定なし。目安）' : ''}。音声ファイルは利用者が別に用意します`, '- 上の「音声」は生成クリップの音声の扱いで、この音声とは別です');

@@ -10,7 +10,7 @@ import { allUnitPrompts, editSpec, productionDocs, studioPlan, consultText } fro
 import { checkProject } from '../../src/engine/checks';
 import { applyPreset, duplicateCutAt, replaceLoss, fitToTotal } from '../../src/engine/compose';
 import { overlayStyle, releaseStyle } from '../../src/engine/style';
-import { DELIVERIES, duckRanges, editSpeech, editSubtitle, relinkSubtitle, setSpeechKind, setSpeechTiming, setSubtitle, subtitleOf } from '../../src/engine/speech';
+import { duckRanges, editSpeech, editSubtitle, relinkSubtitle, setSpeechKind, setSpeechTiming, setSubtitle, subtitleOf } from '../../src/engine/speech';
 import { exportProductionZip, exportProductionSplit } from '../../src/storage/production';
 import { exportProjectZip, importProjectZip } from '../../src/storage/archive';
 import { unpack } from '../../src/storage/bundle';
@@ -85,9 +85,6 @@ describe('生成プロンプトへの反映', () => {
     say(p, 0, 'line', 'ただいま。', { deliveryEn: '少し笑って', voiceEn: '低い声' });
     expect(promptOf(p, 0, 'muse_video_2_api')).not.toMatch(/笑って|低い声/);
     expect(codes(p)).toContain('warning:SPEECH_NOTE_JA');
-  });
-  it('話し方の選択肢は日英がそろい、英語に日本語が混じらない', () => {
-    for (const d of DELIVERIES) expect(d.adv + d.tone, d.id).toMatch(/^[a-z ]+$/);
   });
 });
 

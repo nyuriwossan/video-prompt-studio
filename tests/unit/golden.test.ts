@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { migrateProject } from '../../src/model/migrate';
+import { PROJECT_VERSION } from '../../src/model/defaults';
 import { goldenOutputs } from './golden';
 import { kb as loadKb } from './helpers';
 
@@ -18,10 +19,10 @@ describe('旧形式のプロジェクトと、セリフなしの出力', () => {
       return [k, r.project!];
     }),
   );
-  it('版3になり、セリフはなし、テロップには種類が付く。ほかの内容は変わらない', () => {
+  it('最新の版になり、セリフはなし、テロップには種類が付く。ほかの内容は変わらない', () => {
     for (const [k, p] of Object.entries(opened)) {
       const src = v2[k];
-      expect(p.version).toBe(3);
+      expect(p.version).toBe(PROJECT_VERSION);
       expect(p.cuts.every((c) => !c.speech)).toBe(true);
       p.telops.forEach((t, i) => expect(t.kind).toBe(src.telops[i].styleId.v === 'title' ? 'title' : 'effect'));
       expect({ ...p, version: 2, telops: p.telops.map(({ kind, ...t }) => (void kind, t)) }).toEqual(src);

@@ -8,7 +8,7 @@ import { productionDocs } from '../../src/engine/production';
 import { suggestMaterials } from '../../src/engine/materials';
 import type { Project } from '../../src/model/types';
 
-function fixIds(p: Project): Project {
+export function fixIds(p: Project): Project {
   let s = JSON.stringify(p);
   const ids = [...new Set(s.match(/"(?:cut|tl|chara|p|gu|sp)_[a-z0-9]{6,}"/g) ?? [])];
   ids.forEach((x, i) => (s = s.split(x).join(`"${x.slice(1).split('_')[0]}_fix${String(i).padStart(5, '0')}"`)));

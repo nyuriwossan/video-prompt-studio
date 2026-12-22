@@ -15,6 +15,12 @@ const MIGRATIONS: Record<number, (p: any) => any> = {
   // 1→2：追加項目はすべて省略できるので、内容は変えずに版だけ上げる
   1: (p) => ({ ...p, version: 2 }),
   // 2→3：セリフは「なし」のまま。テロップに種類を付ける（スタイルが「タイトル」ならタイトル、ほかは演出テロップ）
+  // 3→4：声の項目は「登録なし・引き継ぐ」のまま。自由入力は、v0.4.0 が出していた範囲にだけ出す印を付けて、出力を保つ
+  3: (p) => ({
+    ...p,
+    version: 4,
+    cuts: Array.isArray(p.cuts) ? p.cuts.map((c: any) => (c?.speech && (c.speech.voiceEn || c.speech.deliveryEn) ? { ...c, speech: { ...c.speech, legacyNotes: true } } : c)) : p.cuts,
+  }),
   2: (p) => ({
     ...p,
     version: 3,
