@@ -16,14 +16,26 @@
    "nameJa": "汎用（英語）",
    "kind": "format",
    "format": "generic_en",
-   "descJa": "特定のサービスに依存しない英文プロンプト。比率・尺・開始フレームは設定メモとして添える"
+   "descJa": "特定のサービスに依存しない英文プロンプト。比率・尺・開始フレームは設定メモとして添える",
+   "speech": {
+    "value": null,
+    "basis": "unknown",
+    "checkedAt": "2026-12-22",
+    "noteJa": "動画生成のサービスによって違う"
+   }
   },
   {
    "id": "generic_ja",
    "nameJa": "汎用（日本語）",
    "kind": "format",
    "format": "generic_ja",
-   "descJa": "日本語の指示文。日本語で指示できる生成AIやAI相談向け"
+   "descJa": "日本語の指示文。日本語で指示できる生成AIやAI相談向け",
+   "speech": {
+    "value": null,
+    "basis": "unknown",
+    "checkedAt": "2026-12-22",
+    "noteJa": "動画生成のサービスによって違う"
+   }
   },
   {
    "id": "pixai",
@@ -51,7 +63,22 @@
       ]
      },
      "resolution": "最大1080p",
-     "refVideoAudio": true
+     "refVideoAudio": true,
+     "speech": {
+      "value": true,
+      "basis": "official",
+      "checkedAt": "2026-12-22",
+      "noteJa": "音声設定は「なし・SEのみ・日本語・英語・中国語・韓国語」（公式のV4.2の説明）",
+      "langs": [
+       "ja",
+       "en",
+       "zh",
+       "ko"
+      ],
+      "sources": [
+       "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
+      ]
+     }
     },
     {
      "id": "v42lite",
@@ -69,7 +96,22 @@
        "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
       ]
      },
-     "resolution": "720p"
+     "resolution": "720p",
+     "speech": {
+      "value": true,
+      "basis": "official",
+      "checkedAt": "2026-12-22",
+      "noteJa": "比較表で音声対応「Yes」。このモデル名での言語の記載はなく、全モデル共通の説明（日英中韓）による",
+      "langs": [
+       "ja",
+       "en",
+       "zh",
+       "ko"
+      ],
+      "sources": [
+       "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
+      ]
+     }
     },
     {
      "id": "v40",
@@ -86,6 +128,21 @@
       "checkedAt": "2026-12-20",
       "sources": [
        "https://pixai.art/generator/image/animation",
+       "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
+      ]
+     },
+     "speech": {
+      "value": true,
+      "basis": "official",
+      "checkedAt": "2026-12-22",
+      "noteJa": "比較表で音声対応「Yes」。このモデル名での言語の記載はなく、全モデル共通の説明（日英中韓）による",
+      "langs": [
+       "ja",
+       "en",
+       "zh",
+       "ko"
+      ],
+      "sources": [
        "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
       ]
      }
@@ -107,6 +164,21 @@
        "https://pixai.art/generator/image/animation",
        "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
       ]
+     },
+     "speech": {
+      "value": true,
+      "basis": "official",
+      "checkedAt": "2026-12-22",
+      "noteJa": "比較表で音声対応「Yes」。このモデル名での言語の記載はなく、全モデル共通の説明（日英中韓）による",
+      "langs": [
+       "ja",
+       "en",
+       "zh",
+       "ko"
+      ],
+      "sources": [
+       "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
+      ]
      }
     },
     {
@@ -126,6 +198,21 @@
        "https://pixai.art/generator/image/animation",
        "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
       ]
+     },
+     "speech": {
+      "value": true,
+      "basis": "official",
+      "checkedAt": "2026-12-22",
+      "noteJa": "音声設定は「なし・SEのみ・4言語のセリフ」（公式のTsubaki Videoの説明）",
+      "langs": [
+       "ja",
+       "en",
+       "zh",
+       "ko"
+      ],
+      "sources": [
+       "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
+      ]
      }
     },
     {
@@ -143,6 +230,21 @@
       "checkedAt": "2026-12-20",
       "sources": [
        "https://pixai.art/generator/image/animation",
+       "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
+      ]
+     },
+     "speech": {
+      "value": true,
+      "basis": "official",
+      "checkedAt": "2026-12-22",
+      "noteJa": "音声設定はTsubaki Videoと同じ（公式の説明）",
+      "langs": [
+       "ja",
+       "en",
+       "zh",
+       "ko"
+      ],
+      "sources": [
        "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
       ]
      }
@@ -387,6 +489,21 @@
     "sources": [
      "https://pixai.art/generator/image/animation"
     ]
+   },
+   "speech": {
+    "value": true,
+    "basis": "official",
+    "checkedAt": "2026-12-22",
+    "noteJa": "Add Audio で言語を選び、セリフを Prompt欄に書く。公式ガイドは全モデルにこの設定があると説明している。モデルごとの記載の差は、モデルの欄を参照",
+    "langs": [
+     "ja",
+     "en",
+     "zh",
+     "ko"
+    ],
+    "sources": [
+     "https://blog.pixai.art/en/pixai-image-to-video-tutorial-model-guide-prompt-writing/"
+    ]
    }
   },
   {
@@ -512,6 +629,15 @@
      "https://docs.pixai.art/docs/studio",
      "https://docs.pixai.art/docs/studio/canvas/generate-videos",
      "https://docs.pixai.art/docs/studio/changelog"
+    ]
+   },
+   "speech": {
+    "value": null,
+    "basis": "unknown",
+    "checkedAt": "2026-12-22",
+    "noteJa": "動画生成ノードでのセリフは未確認。音声は Audio ノードで別に作れる（公式Docs）",
+    "sources": [
+     "https://docs.pixai.art/docs/studio/canvas/generate-audio"
     ]
    }
   },
@@ -727,6 +853,15 @@
      "910×512（16:9を依頼・FT-03）"
     ],
     "noteJa": "公式の上限・仕様は未確認。工房の実践検証（計3回）では、1920×1080・1080×1920を指定しても、指定より小さい解像度で納品された。上限として扱わず、観察事例として記録している。"
+   },
+   "speech": {
+    "value": null,
+    "basis": "unknown",
+    "checkedAt": "2026-12-22",
+    "noteJa": "クリップに音声が付くことは実験で確認。セリフの生成と口の動きは未検証",
+    "sources": [
+     "data/source/muse_technical_supplement.md"
+    ]
    }
   },
   {
@@ -880,7 +1015,17 @@
     "Museアプリ（「Muse」）の仕様とは同じとは限らない。アプリの実践では910×512・30fpsで納品された（FT-01〜03）",
     "約10秒が品質と指示追従の最適点（公式推奨）。動きの節目が多いときは約10秒単位に分ける",
     "工房はAPIを呼ばない。プロンプトを作るだけ"
-   ]
+   ],
+   "speech": {
+    "value": true,
+    "basis": "official",
+    "checkedAt": "2026-12-22",
+    "noteJa": "話者を書き、セリフを引用符で囲み、1回だけ書く。日本語への対応、感情の指定、ナレーションの書き方は公式ガイドに記載がない",
+    "sources": [
+     "https://dev.meta.ai/docs/skills/muse-video-2-guide.md",
+     "https://dev.meta.ai/docs/muse-video"
+    ]
+   }
   },
   {
    "id": "kling",
@@ -960,7 +1105,16 @@
    "noticesJa": [
     "4.5 Preview は購読者向け早期アクセス",
     "仕様は変化が速い。利用前に公式で再確認する"
-   ]
+   ],
+   "speech": {
+    "value": true,
+    "basis": "official",
+    "checkedAt": "2026-12-20",
+    "noteJa": "会話と口の動きの同期に対応。プロンプトの書き方は未確認",
+    "sources": [
+     "https://kling.ai/blog/kling45preview-is-now-live-subscribers-get-early-access"
+    ]
+   }
   },
   {
    "id": "runway",
@@ -1038,7 +1192,16 @@
    "noticesJa": [
     "Gen-4.5 は終了フレームなし・音声生成なしと第三者が報告",
     "仕様は変化が速い。利用前に公式で再確認する"
-   ]
+   ],
+   "speech": {
+    "value": false,
+    "basis": "third_party",
+    "checkedAt": "2026-12-20",
+    "noteJa": "Gen-4.5 は音声生成なしと第三者が報告",
+    "sources": [
+     "data/source/02_service_comparison.csv"
+    ]
+   }
   },
   {
    "id": "veo",
@@ -1113,7 +1276,16 @@
     "参照画像を使う場合は8秒のみ",
     "Google Flow では Veo 3.1 Fast/Quality が2026-12-05に終了と第三者が報告",
     "仕様は変化が速い。利用前に公式で再確認する"
-   ]
+   ],
+   "speech": {
+    "value": true,
+    "basis": "third_party",
+    "checkedAt": "2026-12-20",
+    "noteJa": "事前調査では対応。書き方と日本語は未確認",
+    "sources": [
+     "data/source/02_service_comparison.csv"
+    ]
+   }
   },
   {
    "id": "seedance",
@@ -1188,7 +1360,16 @@
    "noticesJa": [
     "発表直後で提供状況・価格は記事により異なる",
     "仕様は変化が速い。利用前に公式で再確認する"
-   ]
+   ],
+   "speech": {
+    "value": true,
+    "basis": "third_party",
+    "checkedAt": "2026-12-20",
+    "noteJa": "事前調査では対応。書き方と日本語は未確認",
+    "sources": [
+     "data/source/02_service_comparison.csv"
+    ]
+   }
   },
   {
    "id": "hailuo",
@@ -1265,7 +1446,16 @@
    },
    "noticesJa": [
     "仕様は変化が速い。利用前に公式で再確認する"
-   ]
+   ],
+   "speech": {
+    "value": true,
+    "basis": "third_party",
+    "checkedAt": "2026-12-20",
+    "noteJa": "事前調査では対応。書き方と日本語は未確認",
+    "sources": [
+     "data/source/02_service_comparison.csv"
+    ]
+   }
   },
   {
    "id": "luma",
@@ -1342,7 +1532,16 @@
    "noticesJa": [
     "生成音声はない",
     "仕様は変化が速い。利用前に公式で再確認する"
-   ]
+   ],
+   "speech": {
+    "value": false,
+    "basis": "third_party",
+    "checkedAt": "2026-12-20",
+    "noteJa": "Ray の生成は無音と事前調査にある",
+    "sources": [
+     "data/source/02_service_comparison.csv"
+    ]
+   }
   },
   {
    "id": "pika",
@@ -1410,7 +1609,16 @@
    "noticesJa": [
     "他社モデルの集約基盤。モデルによって消費が大きく違う",
     "仕様は変化が速い。利用前に公式で再確認する"
-   ]
+   ],
+   "speech": {
+    "value": null,
+    "basis": "unknown",
+    "checkedAt": "2026-12-20",
+    "noteJa": "一部の機能で対応との事前調査。動画生成での書き方は未確認",
+    "sources": [
+     "data/source/02_service_comparison.csv"
+    ]
+   }
   },
   {
    "id": "higgsfield",
@@ -1479,7 +1687,16 @@
    "noticesJa": [
     "他社モデルの集約基盤。尺の上限はモデル依存で未確認",
     "仕様は変化が速い。利用前に公式で再確認する"
-   ]
+   ],
+   "speech": {
+    "value": null,
+    "basis": "unknown",
+    "checkedAt": "2026-12-20",
+    "noteJa": "使うモデルによる",
+    "sources": [
+     "data/source/02_service_comparison.csv"
+    ]
+   }
   },
   {
    "id": "wan",
@@ -1549,7 +1766,16 @@
    },
    "noticesJa": [
     "仕様は変化が速い。利用前に公式で再確認する"
-   ]
+   ],
+   "speech": {
+    "value": true,
+    "basis": "third_party",
+    "checkedAt": "2026-12-20",
+    "noteJa": "事前調査では対応。書き方と日本語は未確認",
+    "sources": [
+     "data/source/02_service_comparison.csv"
+    ]
+   }
   },
   {
    "id": "hunyuan",
@@ -1624,7 +1850,16 @@
     "自分のPCで動かす選択肢。Community License は地域除外あり",
     "音声出力なし",
     "仕様は変化が速い。利用前に公式で再確認する"
-   ]
+   ],
+   "speech": {
+    "value": false,
+    "basis": "third_party",
+    "checkedAt": "2026-12-20",
+    "noteJa": "音声出力の記載がない",
+    "sources": [
+     "data/source/02_service_comparison.csv"
+    ]
+   }
   }
  ]
 }

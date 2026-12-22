@@ -395,6 +395,7 @@ export function buildFromStyle(p: Project, kb: KB, id: string, totalSec?: number
     const v = set(title ? ('title' as const) : st.telopStyle);
     return {
       id: uid('tl'),
+      kind: title ? 'title' : 'effect',
       text,
       anchorCutId: c.id,
       startSec: inset,

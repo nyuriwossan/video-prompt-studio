@@ -153,7 +153,7 @@ export function MusicPanel() {
               </div>
               <div className="row">
                 <Num label="効果音（BGMとの差 dB）" v={L.sfxDb} min={-30} max={0} step={1} onChange={(v) => setL('sfxDb', v)} />
-                <Num label="生成音声の区間でBGMを下げる（dB）" v={L.underVoiceDb} min={-30} max={0} step={1} onChange={(v) => setL('underVoiceDb', v)} />
+                <Num label="声（セリフ・ナレーション）の区間でBGMを下げる（dB）" v={L.underVoiceDb} min={-30} max={0} step={1} onChange={(v) => setL('underVoiceDb', v)} />
               </div>
               <small>{kb.defaults.loudness.basisJa}。工房では音量を測りません。編集で合わせる目標値です。</small>
               {a.loudness.m === 'set' && (

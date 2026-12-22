@@ -7,6 +7,7 @@ import { putAsset } from '../storage/db';
 import { createCharacter } from '../model/defaults';
 import type { AssetRef, Character, MaterialType, Pronoun, Project } from '../model/types';
 import { Fold, TextField, Thumb, Dialog, ask, fmtBytes, useAssetUrl, CopyBox } from './common';
+import { RefSheetDialog } from './RefSheet';
 import type { MaterialItem } from '../model/types';
 import { ModeASteps } from './App';
 
@@ -241,6 +242,7 @@ function UseSelect({ a }: { a: AssetRef }) {
 
 function CharacterEditor({ ch, index, expert }: { ch: Character; index: number; expert: boolean }) {
   const kb = useStore((s) => s.kb)!;
+  const [sheet, setSheet] = useState(false);
   const set = (fn: (c: Character) => void, coalesce?: string) =>
     update((d) => {
       const c = d.characters.find((x) => x.id === ch.id);
@@ -282,7 +284,10 @@ function CharacterEditor({ ch, index, expert }: { ch: Character; index: number; 
               if (await ask(`「${ch.name || 'このキャラクター'}」を削除しますか？`, '削除'))
                 update((d) => {
                   d.characters = d.characters.filter((x) => x.id !== ch.id);
-                  for (const c of d.cuts) c.subjects = c.subjects.filter((s) => s !== ch.id);
+                  for (const c of d.cuts) {
+                    c.subjects = c.subjects.filter((s) => s !== ch.id);
+                    if (c.speech?.speakerId === ch.id) delete c.speech.speakerId;
+                  }
                 });
             }}
           >
@@ -335,6 +340,10 @@ function CharacterEditor({ ch, index, expert }: { ch: Character; index: number; 
           {listField('regenConditions', '再生成を検討する条件', kb.defaults.regenConditions)}
         </div>
       </Fold>
+      <button className="btn small" onClick={() => setSheet(true)}>
+        リファレンスシートのプロンプトを作る
+      </button>
+      {sheet && <RefSheetDialog characterId={ch.id} onClose={() => setSheet(false)} />}
       {expert && <TextField label="外見の英語記述（画像生成用・任意）" multiline value={ch.descEn ?? ''} onChange={(v) => set((c) => void (c.descEn = v.slice(0, 3000)), 'desc')} />}
     </div>
   );
@@ -565,6 +574,7 @@ function MaterialsSection() {
               <CopyBox label="日本語（自然文）" text={pr.ja} />
               <CopyBox label="英語（自然文）" text={pr.en} />
               <CopyBox label="タグ列" text={pr.tags} />
+              {pr.omitted.length > 0 && <small>日本語のため英語のプロンプトに入れていない内容：{pr.omitted.join('、')}</small>}
               <small>画像生成AIの結果は保証されません。文字は画像に入れず、編集でテロップとして載せます。</small>
             </div>
           </Fold>

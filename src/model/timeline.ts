@@ -1,7 +1,7 @@
 // 「お任せ」の解決と時間軸モデル（設計書v0.2 6章、v0.2.1 補足1・2）。
 // 時刻を計算するのはこのファイルの computeTimeline() だけ。出力はすべてこの結果を使う。
-import type { KB, Service, DurationSpec } from '../data/kb';
-import type { Aspect, Cut, CutMethod, Project, TransitionKind } from './types';
+import type { KB, Service, DurationSpec, Spec } from '../data/kb';
+import type { Aspect, Cut, CutMethod, Project, SpeechSource, TransitionKind } from './types';
 import { isSet, SNS_ASPECT, valueOr } from './defaults';
 
 export const ms = (x: number) => Math.round(x * 1000) / 1000;
@@ -139,6 +139,33 @@ export function defaultGenSec(D: number, p: Project, kb: KB): { G: number; issue
 
 const OVERLAPPING: TransitionKind[] = ['dissolve'];
 
+/** 発話内容が入っているカットか（種類だけ選んで空のときは、セリフなしとして扱う） */
+export const hasSpeech = (c: Cut): boolean => !!c.speech && c.speech.text.trim() !== '';
+
+/**
+ * 声の用意のしかたを決める。お任せは、セリフ=動画と一緒に生成、ナレーション=後編集で重ねる。
+ * 動画を生成しないカットや、声を生成できないと分かっているサービス・言語では、後編集に回す（blocked に理由）。
+ */
+export function speechSourceOf(c: Cut, method: CutMethod, p: Project, kb: KB): { source: SpeechSource; auto: boolean; blocked?: 'method' | 'service' | 'lang' } {
+  const s = c.speech!;
+  const auto = !isSet(s.source);
+  const want: SpeechSource = isSet(s.source) ? s.source.v : s.kind === 'line' ? 'generate' : 'post';
+  if (want === 'post') return { source: 'post', auto };
+  if (method !== 'video') return { source: 'post', auto, blocked: 'method' };
+  const sup = speechSupport(p, kb);
+  if (sup.supported === false) return { source: 'post', auto, blocked: 'service' };
+  if (sup.langs && !sup.langs.includes(s.lang)) return { source: 'post', auto, blocked: 'lang' };
+  return { source: 'generate', auto };
+}
+
+/** 出力先（PIXAI はモデルまで見る）が、セリフの音声生成に対応しているか。null は未確認 */
+export function speechSupport(p: Project, kb: KB): { supported: boolean | null; basis: Spec['basis']; langs?: string[]; noteJa?: string; modelJa?: string } {
+  const s = targetService(p, kb);
+  const m = s?.models?.find((x) => x.id === (p.output.pixaiModel || s.defaultModel));
+  const sp = m?.speech ?? s?.speech;
+  return { supported: sp?.value ?? null, basis: sp?.basis ?? 'unknown', langs: sp?.langs, noteJa: sp?.noteJa, modelJa: m?.nameJa };
+}
+
 export function resolveCut(c: Cut, index: number, p: Project, kb: KB, unit?: { head: boolean; id: string; size: number; D: number }): { r: ResolvedCut; issues: Issue[] } {
   const issues: Issue[] = [];
   const method = methodOf(c, p, kb);
@@ -223,7 +250,8 @@ export function resolveCut(c: Cut, index: number, p: Project, kb: KB, unit?: { h
     priority,
     maxAttempts,
     fallback: valueOr(c.fallback, 'still'),
-    genAudio: valueOr(c.genAudio, 'remove'),
+    // お任せ：セリフを動画と一緒に生成するカットだけ「使う」。手で決めた値は変えない
+    genAudio: valueOr(c.genAudio, hasSpeech(c) && speechSourceOf(c, method, p, kb).source === 'generate' ? 'use' : 'remove'),
     auto,
     unitId: unit?.id ?? c.id,
     unitHead: !member,
@@ -255,8 +283,10 @@ export interface TimelineCut extends ResolvedCut {
 export interface Timeline {
   cuts: TimelineCut[];
   total: number;
-  /** テロップの絶対秒（p.telops と同じ順） */
-  telops: { id: string; start: number; end: number }[];
+  /** テロップの絶対秒と文面（p.telops と同じ順）。セリフ字幕は、連動しているセリフの文面と時間 */
+  telops: TelopTime[];
+  /** セリフ・ナレーションの時刻（発話内容のあるカットだけ） */
+  speeches: SpeechTime[];
   /** 生成単位の数（動画生成の回数の目安） */
   genCount: number;
   bgm?: { at: number; from: number; len: number };
@@ -301,12 +331,71 @@ function groupBy(cuts: TimelineCut[]): Map<string, TimelineCut[]> {
   return m;
 }
 
-/** テロップの完成映像上の絶対秒。カットに付けたテロップはそのカットの開始からの相対秒 */
-export function telopTimes(p: Project, cuts: TimelineCut[]): { id: string; start: number; end: number }[] {
+export interface TelopTime {
+  id: string;
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface SpeechTime {
+  cutId: string;
+  index: number;
+  source: SpeechSource;
+  /** お任せで決まったか */
+  sourceAuto: boolean;
+  /** 動画と一緒に生成したいが、できないため後編集に回した理由 */
+  blocked?: 'method' | 'service' | 'lang';
+  /** 完成映像上の秒 */
+  start: number;
+  end: number;
+  /** カットの開始からの秒 */
+  inStart: number;
+  inEnd: number;
+  /** 生成クリップ内の秒（動画生成のカットだけ）。採用区間の開始を足した値 */
+  clipStart: number | null;
+  clipEnd: number | null;
+  /** 時刻を指定していない（カット全体を目安にした値） */
+  auto: boolean;
+}
+
+/** 声を置ける区間（カットの開始からの秒）。前後の重なりとフェードを避ける */
+export function speechWindow(cuts: TimelineCut[], i: number, openingSec = 0, inset = 0.3): { lo: number; hi: number } {
+  const c = cuts[i];
+  const prev = cuts[i - 1];
+  const last = i === cuts.length - 1;
+  const fade = (x?: TimelineCut) => (x && x.transition.startsWith('fade') ? x.transitionSec : 0);
+  const lo = ms(Math.max(inset, prev?.overlap ?? 0, fade(prev) / 2, i === 0 ? openingSec : 0));
+  const hi = ms(c.D - Math.max(inset, c.overlap, last ? fade(c) : fade(c) / 2));
+  return hi - lo >= 0.5 ? { lo, hi } : { lo: 0, hi: c.D };
+}
+
+function speechTimes(p: Project, kb: KB, cuts: TimelineCut[], openingSec: number): SpeechTime[] {
+  const inset = kb.defaults.telop?.insetSec ?? 0.3;
+  const out: SpeechTime[] = [];
+  p.cuts.forEach((c, i) => {
+    if (!hasSpeech(c)) return;
+    const tc = cuts[i];
+    const w = speechWindow(cuts, i, openingSec, inset);
+    const t = c.speech!.timing;
+    const inStart = ms(t ? t.start : w.lo);
+    const inEnd = ms(t ? t.end : w.hi);
+    const { source, auto, blocked } = speechSourceOf(c, tc.method, p, kb);
+    const clip = (x: number) => (tc.useIn === null ? null : ms(tc.useIn + x));
+    out.push({ cutId: c.id, index: i, source, sourceAuto: auto, blocked, start: ms(tc.start + inStart), end: ms(tc.start + inEnd), inStart, inEnd, clipStart: clip(inStart), clipEnd: clip(inEnd), auto: !t });
+  });
+  return out;
+}
+
+/** テロップの完成映像上の絶対秒と文面。カットに付けたテロップはそのカットの開始からの相対秒 */
+export function telopTimes(p: Project, cuts: TimelineCut[], speeches: SpeechTime[]): TelopTime[] {
   return p.telops.map((t) => {
     const c = t.anchorCutId ? cuts.find((x) => x.id === t.anchorCutId) : undefined;
     const base = c ? c.start : 0;
-    return { id: t.id, start: ms(base + t.startSec), end: ms(base + t.endSec) };
+    const sp = t.speechOf ? speeches.find((x) => x.cutId === t.speechOf) : undefined;
+    const own = { start: ms(base + t.startSec), end: ms(base + t.endSec) };
+    const time = sp && !t.manual?.includes('time') ? { start: sp.start, end: sp.end } : own;
+    return { id: t.id, ...time, text: sp && !t.manual?.includes('text') ? p.cuts[sp.index].speech!.text : t.text };
   });
 }
 
@@ -354,13 +443,15 @@ export function computeTimeline(p: Project, kb: KB): Timeline {
   if (planned !== null && Math.abs(planned - total) > 0.05 && p.cuts.length > 1) {
     issues.push({ level: 'warning', code: 'TOTAL_MISMATCH', msg: `カットの合計（${total}秒）が企画の尺（${planned}秒）と違います。`, options: ['「比例で揃える」で各カットの尺を調整する'] });
   }
-  const telops = telopTimes(p, cuts);
+  const opening = p.opening && p.opening.sec > 0 && cuts.length ? { kind: p.opening.kind, sec: ms(Math.min(p.opening.sec, cuts[0].D)) } : undefined;
+  const speeches = speechTimes(p, kb, cuts, opening?.sec ?? 0);
+  const telops = telopTimes(p, cuts, speeches);
   p.telops.forEach((tl, k) => {
     const r = telops[k];
     if (tl.anchorCutId && !cuts.some((c) => c.id === tl.anchorCutId)) {
-      issues.push({ level: 'error', code: 'TELOP_ANCHOR', msg: `テロップ「${tl.text}」を付けたカットが見つかりません。` });
+      issues.push({ level: 'error', code: 'TELOP_ANCHOR', msg: `テロップ「${r.text}」を付けたカットが見つかりません。` });
     } else if (r.start < -1e-9 || r.end > total + 1e-9 || r.end <= r.start) {
-      issues.push({ level: 'error', code: 'TELOP_RANGE', msg: `テロップ「${tl.text}」の表示区間（${r.start}〜${r.end}秒）が完成映像（0〜${total}秒）の外にあるか、終了が開始より前です。` });
+      issues.push({ level: 'error', code: 'TELOP_RANGE', msg: `テロップ「${r.text}」の表示区間（${r.start}〜${r.end}秒）が完成映像（0〜${total}秒）の外にあるか、終了が開始より前です。` });
     }
   });
   let bgm: Timeline['bgm'];
@@ -373,8 +464,7 @@ export function computeTimeline(p: Project, kb: KB): Timeline {
     }
   }
   const genCount = new Set(cuts.filter((c) => c.method === 'video').map((c) => c.unitId)).size;
-  const opening = p.opening && p.opening.sec > 0 && cuts.length ? { kind: p.opening.kind, sec: ms(Math.min(p.opening.sec, cuts[0].D)) } : undefined;
-  return { cuts, total, telops, genCount, bgm, opening, issues };
+  return { cuts, total, telops, speeches, genCount, bgm, opening, issues };
 }
 
 /** 秒を「0:12.500」の形にする */

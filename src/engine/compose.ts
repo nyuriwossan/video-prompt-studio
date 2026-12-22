@@ -74,6 +74,7 @@ export function expandPreset(p: Project, kb: KB, presetId: string, totalSec?: nu
       const inset = kb.defaults.telop?.insetSec ?? 0.3;
       telops.push({
         id: uid('tl'),
+        kind: pc.telop === 'タイトル' ? 'title' : 'effect',
         text: telopText(pc.telop, p),
         anchorCutId: c.id,
         startSec: inset,
@@ -97,7 +98,10 @@ export function replaceLoss(p: Project): string[] {
   const free = p.cuts.filter((c) => c.freeJa?.trim() || c.freeEn?.trim() || c.beats?.length || c.avoid.length).length;
   const mats = p.materialPlan.filter((m) => m.scope === 'cut' && m.manual).length;
   out.push(`カット${p.cuts.length}個の設定（尺・動き・カメラ・映る人物など）`);
-  if (p.telops.length) out.push(`テロップ${p.telops.length}個`);
+  const speech = p.cuts.filter((c) => c.speech?.text.trim()).length;
+  const subs = p.telops.filter((t) => t.speechOf).length;
+  if (speech) out.push(`セリフ・ナレーション${speech}件`);
+  if (p.telops.length) out.push(`テロップ${p.telops.length}個${subs ? `（うちセリフ字幕${subs}個）` : ''}`);
   if (frames) out.push(`開始・終了フレームの割り当て${frames}か所`);
   if (refs) out.push(`カットごとの参照資料の割り当て${refs}か所`);
   if (free) out.push(`自由入力・時間の区切り・避けたいこと（${free}カット分）`);
@@ -261,6 +265,15 @@ export function duplicateCut(c: Cut): Cut {
   copy.results = [];
   copy.genUnitId = undefined;
   return copy;
+}
+
+/** i 番目のカットを複製して次に入れる。セリフと、連動している字幕も一緒に複製する */
+export function duplicateCutAt(d: Project, i: number): void {
+  const src = d.cuts[i];
+  const copy = duplicateCut(src);
+  d.cuts.splice(i + 1, 0, copy);
+  const sub = d.telops.find((t) => t.speechOf === src.id);
+  if (sub) d.telops.push({ ...structuredClone(sub), id: uid('tl'), speechOf: copy.id, anchorCutId: copy.id });
 }
 
 /** まとめて生成：i 番目のカットを前のカットと同じ生成単位にする／外す */

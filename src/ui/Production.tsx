@@ -1,7 +1,7 @@
 // 制作一式（モードB・C）：バッチ計画・制作指示書・生成プロンプト・画像プロンプト・編集指示書・ZIP・公開前の確認・AI相談。
 import { useMemo, useState } from 'react';
 import { useStore, update, toast } from '../store';
-import { productionDocs, consultText, CONSULT_PURPOSES, CONSULT_SCOPES } from '../engine/production';
+import { productionDocs, editSpec, consultText, CONSULT_PURPOSES, CONSULT_SCOPES } from '../engine/production';
 import { MATERIAL_JA } from '../engine/materials';
 import { estimateProduction, exportProductionZip, studioPlanWithPrompts, exportProductionSplit, oversizeAssets, splitHandoffText, SPLIT_MAX_BYTES, type SplitPart } from '../storage/production';
 import type { ZipSettings } from '../model/types';
@@ -100,6 +100,11 @@ export function ProductionPanel() {
             <button className="btn small" onClick={() => txt(docs.telopsCsv, `${base}_telops.csv`, 'text/csv')}>
               telops.csv
             </button>
+            {docs.speechCsv && (
+              <button className="btn small" onClick={() => txt(docs.speechCsv!, `${base}_speech.csv`, 'text/csv')}>
+                speech.csv
+              </button>
+            )}
             <button className="btn small" onClick={() => txt(docs.syncCsv, `${base}_sync.csv`, 'text/csv')}>
               sync.csv
             </button>
@@ -224,6 +229,38 @@ export function ProductionPanel() {
 
       <ConsultPanel />
     </>
+  );
+}
+
+/** モードA（1カット）の編集指示書。セリフ・字幕があるときだけ出す */
+export function SingleEditPlan() {
+  const p = useStore((s) => s.project)!;
+  const kb = useStore((s) => s.kb)!;
+  const spec = useMemo(() => editSpec(p, kb), [p, kb]);
+  if (!spec.speechCsv && !p.telops.length) return null;
+  const base = safeName(p.name);
+  const txt = (s: string, name: string, type = 'text/markdown') => saveFile(new Blob([s], { type: `${type};charset=utf-8` }), name);
+  return (
+    <section className="card stack" aria-label="編集指示書">
+      <h2>編集指示書（セリフ・字幕）</h2>
+      <p className="sub">字幕と、後編集で重ねる声は、動画の生成プロンプトには入れず、編集で付けます。時刻は目安なので、できた動画の実際の発話に合わせて直してください。</p>
+      <CopyBox label="編集指示書" text={spec.md} />
+      <div className="row actions">
+        <button className="btn small" onClick={() => txt(spec.md, `${base}_edit_plan.md`)}>
+          編集指示書（MD）
+        </button>
+        {p.telops.length > 0 && (
+          <button className="btn small" onClick={() => txt(spec.telopsCsv, `${base}_telops.csv`, 'text/csv')}>
+            telops.csv
+          </button>
+        )}
+        {spec.speechCsv && (
+          <button className="btn small" onClick={() => txt(spec.speechCsv!, `${base}_speech.csv`, 'text/csv')}>
+            speech.csv
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 

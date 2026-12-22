@@ -90,15 +90,15 @@ describe('テロップ', () => {
     const a = createCut({ durationSec: 3 });
     const b = createCut({ durationSec: 4 });
     p.cuts = [a, b];
-    p.telops = [{ id: 't1', text: '名前', anchorCutId: b.id, startSec: 0.3, endSec: 3.7, position: 'lower_safe', offsetPct: 0, styleId: { m: 'auto' } }];
-    expect(computeTimeline(p, kb).telops[0]).toEqual({ id: 't1', start: 3.3, end: 6.7 });
+    p.telops = [{ id: 't1', kind: 'effect', text: '名前', anchorCutId: b.id, startSec: 0.3, endSec: 3.7, position: 'lower_safe', offsetPct: 0, styleId: { m: 'auto' } }];
+    expect(computeTimeline(p, kb).telops[0]).toEqual({ id: 't1', start: 3.3, end: 6.7, text: '名前' });
     a.durationSec = 5;
-    expect(computeTimeline(p, kb).telops[0]).toEqual({ id: 't1', start: 5.3, end: 8.7 });
+    expect(computeTimeline(p, kb).telops[0]).toEqual({ id: 't1', start: 5.3, end: 8.7, text: '名前' });
   });
   it('映像の外に出るテロップはエラー', () => {
     const p = pv();
     p.cuts = [createCut({ durationSec: 3 })];
-    p.telops = [{ id: 't1', text: 'x', startSec: 2, endSec: 5, position: 'lower_safe', offsetPct: 0, styleId: { m: 'auto' } }];
+    p.telops = [{ id: 't1', kind: 'effect', text: 'x', startSec: 2, endSec: 5, position: 'lower_safe', offsetPct: 0, styleId: { m: 'auto' } }];
     expect(computeTimeline(p, kb).issues.some((i) => i.code === 'TELOP_RANGE')).toBe(true);
   });
 });

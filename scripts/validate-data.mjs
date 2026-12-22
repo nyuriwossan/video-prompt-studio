@@ -135,6 +135,12 @@ for (const s of sv.services) {
   if (sids.has(s.id)) errors.push(`サービスID重複: ${s.id}`);
   sids.add(s.id);
   walk(s.id, s);
+  // セリフの音声生成：全サービスで「対応・非対応・未確認」と根拠を区別する
+  for (const x of [s, ...(s.id === 'pixai' ? s.models : [])]) {
+    const sp = x.speech;
+    if (!sp || ![true, false, null].includes(sp.value) || !sp.noteJa) errors.push(`${s.id}/${x.id}: セリフへの対応（speech）が書かれていない`);
+    if (sp?.langs && !sp.langs.every((l) => ['ja', 'en', 'zh', 'ko'].includes(l))) errors.push(`${s.id}/${x.id}: speech.langs が不正`);
+  }
 }
 mkdirSync(new URL('../reports/', import.meta.url), { recursive: true });
 const md = `# データ検証\n\n- 実行: ${new Date().toISOString()}\n- 辞書 ${base.length}件・追加の語彙 ${phrases.items.length}件・演出スタイル ${st.styles.length}件・プリセット ${presets.length}件・サービス ${sv.services.length}件\n- 結果: ${errors.length ? 'FAIL' : 'PASS'}（エラー ${errors.length}・警告 ${warns.length}）\n\n${errors.map((e) => '- エラー: ' + e).join('\n')}\n${warns.map((e) => '- 警告: ' + e).join('\n')}\n`;

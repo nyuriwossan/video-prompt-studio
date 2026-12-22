@@ -378,7 +378,7 @@ describe('保存・復元', () => {
     p.cuts[1].actors = { turn_around: p.characters[0].id };
     const old: any = clone(p);
     old.version = 1;
-    expect(migrateProject(old)).toMatchObject({ ok: true, project: { version: 2 } });
+    expect(migrateProject(old)).toMatchObject({ ok: true, project: { version: 3 } });
     const again = migrateProject(JSON.parse(JSON.stringify(p)));
     expect(again.project).toEqual(JSON.parse(JSON.stringify(p)));
     const { blob } = await exportProjectZip(p);

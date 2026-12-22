@@ -12,6 +12,7 @@ import { attachmentsForUnit, unitsOf, ATTACH_ROLE_JA, type Attachment } from './
 import { suggestMaterials, toMake, imagePrompts, MATERIAL_JA, PRIORITY_JA } from './materials';
 import { motionBudgetFor } from './checks';
 import { styleEditNotes } from './style';
+import { duckRanges, oneLine, quoteJa, speakerJa, speechChecks, speechEditLines, speechRows, speechSentence, speechTimeOf, SPEECH_CSV_HEAD, SPEECH_KIND_JA } from './speech';
 import { materialPath } from '../storage/archive';
 import { APP_VERSION } from '../env';
 
@@ -108,7 +109,7 @@ export function batchPlan(p: Project, kb: KB): BatchPlan {
     kind: 'edit',
     titleJa: '編集（結合・BGM・テロップ・書き出し）',
     noteJa: '編集指示書の数値どおりに結合し、完成品の解像度・fpsに変換する',
-    gateAfter: { no: 3, titleJa: 'ゲート3：粗編集の確認', checksJa: ['尺・カット点・同期点が編集指示書どおりか', 'テロップがセーフゾーン内にあり、読める大きさか', '音量とフェード、生成音声の除去が指示どおりか', '解像度・fps、アップスケールの有無が記録されているか'] },
+    gateAfter: { no: 3, titleJa: 'ゲート3：粗編集の確認', checksJa: ['尺・カット点・同期点が編集指示書どおりか', 'テロップがセーフゾーン内にあり、読める大きさか', '音量とフェード、生成音声の除去が指示どおりか', ...(tl.speeches.length ? ['セリフ・ナレーション・字幕の文面と時刻が合い、声が聞き取れるか'] : []), '解像度・fps、アップスケールの有無が記録されているか'] },
   });
   const issues: Issue[] = [];
   if (videoLimit === null && units.length > 1) issues.push({ level: 'info', code: 'BATCH_LIMIT_UNKNOWN', msg: `${svc?.nameJa ?? '選んだサービス'}の1回の依頼で生成できる本数が未確認のため、バッチを区切っていません。` });
@@ -169,6 +170,9 @@ export function unitPrompt(p: Project, kb: KB, unit: TimelineCut[], unitNo: numb
   const ja: string[] = [];
   const en: string[] = [];
   const multi = unit.length > 1;
+  const speeches = computeTimeline(p, kb).speeches;
+  const spoken = (c: TimelineCut) => speeches.find((x) => x.cutId === c.id && x.source === 'generate');
+  const anySpoken = unit.some(spoken);
   ja.push(multi ? `${G}秒の動画。${unit.length}つのショットを順に、カットでつなぐ。` : `${G}秒の連続した1ショット。`);
   en.push(multi ? `A ${G}-second video with ${unit.length} shots in order, joined by cuts.` : `A ${G}-second continuous shot.`);
   // 参照の一覧（タグと役割）
@@ -188,7 +192,8 @@ export function unitPrompt(p: Project, kb: KB, unit: TimelineCut[], unitNo: numb
   unit.forEach((tc, k) => {
     const els = buildElements(p, kb, tc.index).filter((e) => !e.key.startsWith('free_') || !e.untranslated || true);
     const open = at.find((a) => a.cutId === p.cuts[tc.index].id && (a.role === 'start_frame' || (a.role === 'intermediate' && k > 0 && a.atSec === tc.useIn)));
-    const t0 = ms((tc.useIn ?? 0) - (unit[0].useIn ?? 0));
+    // セリフのある単位では、ショットの時刻も発話の時刻も、生成クリップの先頭からの秒でそろえる
+    const t0 = ms((tc.useIn ?? 0) - (anySpoken ? 0 : unit[0].useIn ?? 0));
     const t1 = ms(t0 + tc.D);
     const headJa = multi ? `ショット${k + 1}（${t0}〜${t1}秒）${open ? `：${open.tag}から始める。` : '：'}` : open ? `${open.tag}から始める。` : '';
     const headEn = multi ? `Shot ${k + 1} (${t0}-${t1} s)${open ? ` opens on ${open.tag}.` : ':'}` : open ? `Open directly on ${open.tag}.` : '';
@@ -199,6 +204,17 @@ export function unitPrompt(p: Project, kb: KB, unit: TimelineCut[], unitNo: numb
       const tt = ms(t0 + b.from);
       ja.push(`約${tt}秒：${b.textJa}${img ? `（${img.tag}の状態）` : ''}`);
       if (b.textEn || img) en.push(`Around ${tt} seconds: ${b.textEn ?? ''}${img ? ` reaching the state in ${img.tag}.` : ''}`.trim());
+    }
+    if (anySpoken) {
+      const sp = spoken(tc);
+      if (sp) {
+        const says = speechSentence(p, p.cuts[tc.index], sp.auto ? null : sp.clipStart);
+        ja.push(says.ja);
+        en.push(says.en);
+      } else {
+        ja.push('このショットではだれも話さない。');
+        en.push('No speech in this shot.');
+      }
     }
   });
   const end = at.find((a) => a.role === 'end_frame');
@@ -211,11 +227,18 @@ export function unitPrompt(p: Project, kb: KB, unit: TimelineCut[], unitNo: numb
     en.push('One continuous shot, no cuts.');
   }
   const silent = unit.every((c) => c.genAudio !== 'use');
-  if (silent) {
+  if (anySpoken) {
+    ja.push('音楽なし。');
+    en.push('No music.');
+  } else if (silent) {
     ja.push('台詞なし、音楽なし。');
     en.push('No speech, no music.');
+  } else if (unit.some((c) => speeches.some((x) => x.cutId === c.id))) {
+    // 声は後編集で重ねるので、生成クリップには話し声を入れない
+    ja.push('台詞なし。');
+    en.push('No speech.');
   }
-  const checks = unit.flatMap((c) => afterChecks(p.cuts[c.index]));
+  const checks = unit.flatMap((c) => [...afterChecks(p.cuts[c.index]), ...speechChecks(p, p.cuts[c.index], spoken(c))]);
   return { unitNo, cuts: unit, attachments: at, G, ja: ja.join('\n'), en: en.join('\n'), checks };
 }
 
@@ -253,6 +276,8 @@ export interface ProductionDocs {
   editPlan: string;
   cutsCsv: string;
   telopsCsv: string;
+  /** セリフ・ナレーションの一覧（あるときだけ） */
+  speechCsv?: string;
   syncCsv: string;
   checklist: string[];
   plan: BatchPlan;
@@ -308,11 +333,11 @@ export function editSpec(p: Project, kb: KB, tl: Timeline = computeTimeline(p, k
     ]);
   });
   const styles = kb.telopStyles;
-  const telRows: unknown[][] = [['project_id', 'revision', 'text', 'start_sec', 'end_sec', 'position', 'offset_pct', 'style', 'height_pct', 'color', 'stroke_color', 'stroke_px', 'band', 'font']];
+  const telRows: unknown[][] = [['project_id', 'revision', 'text', 'start_sec', 'end_sec', 'position', 'offset_pct', 'style', 'height_pct', 'color', 'stroke_color', 'stroke_px', 'band', 'font', 'kind', 'speech_cut_no']];
   p.telops.forEach((t, k) => {
     const st = styles.find((s) => s.id === valueOr(t.styleId, kb.defaults.telop?.style ?? 'standard')) ?? styles[0];
     const r = tl.telops[k];
-    telRows.push([p.id, p.revision, t.text, r.start, r.end, t.position, t.offsetPct, st.id, st.heightPct, st.color, st.strokeColor ?? '', st.strokePx, st.band ? `${st.band.color}/${st.band.opacity}` : '', st.font]);
+    telRows.push([p.id, p.revision, r.text, r.start, r.end, t.position, t.offsetPct, st.id, st.heightPct, st.color, st.strokeColor ?? '', st.strokePx, st.band ? `${st.band.color}/${st.band.opacity}` : '', st.font, t.kind, t.speechOf ? tl.cuts.findIndex((c) => c.id === t.speechOf) + 1 : '']);
   });
   const syncRows: unknown[][] = [['project_id', 'revision', 'video_sec', 'marker', 'song_sec', 'cut_no']];
   if (p.audio)
@@ -337,13 +362,24 @@ export function editSpec(p: Project, kb: KB, tl: Timeline = computeTimeline(p, k
   });
   if (tl.opening) md.push('', `冒頭：${tl.opening.sec}秒かけて${tl.opening.kind === 'fade_white' ? '白' : '黒'}からフェードインする`);
   if (tl.cuts.at(-1)?.transition.startsWith('fade')) md.push('', `終わり：最後の${tl.cuts.at(-1)!.transitionSec}秒で${tl.cuts.at(-1)!.transition === 'fade_white' ? '白' : '黒'}へフェードアウトする（カット表では、最後のカットの「次への転換」に書いている）`);
+  const speechLines = speechEditLines(p, tl);
+  if (speechLines.length) md.push('', ...speechLines);
   const styleNotes = styleEditNotes(p, kb);
   if (styleNotes.length) md.push('', `## 後編集で実現する演出（演出スタイル「${kb.styleById.get(p.plan.style!.id)!.nameJa}」・未検証の設計提案）`, ...styleNotes.map((x) => `- ${x}`), '- ここに書いた演出は生成プロンプトに入れていない。編集で付ける');
   md.push('', '## BGM');
   if (a && audioAsset) {
     md.push(`- ファイル：${file(a.assetId)}`, `- 楽曲内の使用区間：${a.useFrom}〜${a.useTo}秒`, `- 完成映像上の開始位置：${a.bgmAt}秒`, `- フェード：イン${fadeIn}秒、アウト${fadeOut}秒`);
     md.push('', '## 音量', `- 全体：${loud.lufs} LUFS（統合）、トゥルーピーク ${loud.truePeak} dBTP（${kb.defaults.loudness.basisJa}）`, `- 効果音はBGMより${-loud.sfxDb}dB下、生成音声を使う区間はBGMを${-loud.underVoiceDb}dB下げる`);
-  } else md.push('- BGMなし');
+  } else {
+    md.push('- BGMなし');
+    if (tl.speeches.length || tl.cuts.some((c) => c.method === 'video' && c.genAudio === 'use')) md.push('', '## 音量', `- 全体：${loud.lufs} LUFS（統合）、トゥルーピーク ${loud.truePeak} dBTP（${kb.defaults.loudness.basisJa}）`);
+  }
+  if (tl.speeches.length) {
+    const ducks = duckRanges(tl);
+    if (a && audioAsset) for (const d of ducks) md.push(`- BGMを${-loud.underVoiceDb}dB下げる区間：${d.start}〜${d.end}秒（カット${d.cuts.join('・')}の声）`);
+    else if (ducks.length) md.push(`- あとでBGMを足す場合は、次の区間で${-loud.underVoiceDb}dB下げる：${ducks.map((d) => `${d.start}〜${d.end}秒（カット${d.cuts.join('・')}）`).join('、')}`);
+    md.push('- 声がBGMや環境音に埋もれず聞き取れるかは、耳で確かめる');
+  }
   md.push('', '## 同期点');
   if (syncRows.length > 1) for (const r of syncRows.slice(1)) md.push(`- ${r[2]}秒：「${r[3]}」でカット${r[5]}を始める`);
   else md.push('- なし');
@@ -351,11 +387,11 @@ export function editSpec(p: Project, kb: KB, tl: Timeline = computeTimeline(p, k
   if (p.telops.length)
     p.telops.forEach((t, k) => {
       const st = styles.find((s) => s.id === valueOr(t.styleId, kb.defaults.telop?.style ?? 'standard')) ?? styles[0];
-      md.push(`- 「${t.text}」${tl.telops[k].start}〜${tl.telops[k].end}秒、${POS_JA[t.position]}${t.offsetPct ? `（オフセット${t.offsetPct}%）` : ''}、スタイル「${st.nameJa}」：文字の高さ${st.heightPct}%・${st.color}${st.strokeColor ? `・縁取り${st.strokeColor} ${st.strokePx}px` : ''}${st.band ? `・帯 ${st.band.color} 不透明度${st.band.opacity}` : ''}・${st.font === 'mincho' ? '明朝体' : 'ゴシック体'}`);
+      md.push(`- ${t.kind === 'subtitle' ? `セリフ字幕${t.speechOf ? `（カット${tl.cuts.findIndex((c) => c.id === t.speechOf) + 1}）` : ''}：` : ''}「${oneLine(tl.telops[k].text)}」${tl.telops[k].start}〜${tl.telops[k].end}秒、${POS_JA[t.position]}${t.offsetPct ? `（オフセット${t.offsetPct}%）` : ''}、スタイル「${st.nameJa}」：文字の高さ${st.heightPct}%・${st.color}${st.strokeColor ? `・縁取り${st.strokeColor} ${st.strokePx}px` : ''}${st.band ? `・帯 ${st.band.color} 不透明度${st.band.opacity}` : ''}・${st.font === 'mincho' ? '明朝体' : 'ゴシック体'}`);
     });
   else md.push('- なし');
-  md.push('', '## 確認項目', '- 尺と解像度・fpsが指示どおりか', '- 生成音声が指示どおり除去されているか', '- テロップがセーフゾーン内にあり、読める大きさか', '- アップスケールの有無と方法が記録されているか');
-  return { md: md.join('\n'), cutsCsv: csv(cutsRows), telopsCsv: csv(telRows), syncCsv: csv(syncRows) };
+  md.push('', '## 確認項目', '- 尺と解像度・fpsが指示どおりか', tl.speeches.length ? '- 生成音声が、カットごとの指示どおり（使う・除去・差し替え）になっているか' : '- 生成音声が指示どおり除去されているか', ...(tl.speeches.length ? ['- セリフ・ナレーションの文面と時刻が合い、字幕とずれていないか', '- 声の区間でBGMが下がり、声が聞き取れるか'] : []), '- テロップがセーフゾーン内にあり、読める大きさか', '- アップスケールの有無と方法が記録されているか');
+  return { md: md.join('\n'), cutsCsv: csv(cutsRows), telopsCsv: csv(telRows), speechCsv: tl.speeches.length ? csv([SPEECH_CSV_HEAD, ...speechRows(p, tl)]) : undefined, syncCsv: csv(syncRows) };
 }
 
 /**
@@ -381,7 +417,8 @@ export function studioPlan(p: Project, kb: KB, tl: Timeline = computeTimeline(p,
     L.push(`| 映像1 | ${what} | ${c.start} | ${c.end} | ${c.transition === 'cut' ? '' : `次へ${TRANS_JA[c.transition]} ${c.transitionSec}秒`} |`);
   });
   if (tl.opening) L.push(`| 効果 | 冒頭のフェードイン（${tl.opening.kind === 'fade_white' ? '白' : '黒'}から） | 0 | ${tl.opening.sec} | |`);
-  p.telops.forEach((t, k) => L.push(`| テロップ | 「${t.text}」 | ${tl.telops[k].start} | ${tl.telops[k].end} | ${POS_JA[t.position]} |`));
+  for (const s of tl.speeches) if (s.source === 'post' || tl.cuts[s.index].genAudio === 'replace') L.push(`| 音声（声） | ${SPEECH_KIND_JA[p.cuts[s.index].speech!.kind]}「${oneLine(p.cuts[s.index].speech!.text).replace(/\|/g, '｜')}」（別に用意した音声） | ${s.start} | ${s.end} | カット${s.index + 1} |`);
+  p.telops.forEach((t, k) => L.push(`| テロップ | 「${oneLine(tl.telops[k].text)}」 | ${tl.telops[k].start} | ${tl.telops[k].end} | ${POS_JA[t.position]} |`));
   if (p.audio) {
     const a = p.audio;
     L.push(`| 音声 | ${file(a.assetId) || 'BGM'}（曲の${a.useFrom}〜${a.useTo}秒） | ${a.bgmAt} | ${ms(a.bgmAt + a.useTo - a.useFrom)} | フェード イン${valueOr(a.fadeIn, kb.defaults.fade.in)}秒・アウト${valueOr(a.fadeOut, kb.defaults.fade.out)}秒 |`);
@@ -411,6 +448,7 @@ export function productionDocs(p: Project, kb: KB): ProductionDocs {
 
   // ---- 生成プロンプト（prompts/video_*.md と指示書の第2部に同じものを入れる） ----
   const vp: string[] = [`# 生成プロンプト（${svc?.nameJa ?? p.output.target}）`, '', header(p), '', '映像に映るもの・聞こえるものだけを書いています。制作メモ（採用区間・テロップ・試行回数など）は第1部の制作指示にあります。', ''];
+  if (tl.speeches.some((s) => s.source === 'generate')) vp.push('セリフのある生成単位では、日本語とEnglishのどちらか一方だけを使ってください（同じセリフを2回入れないため）。引用符の中は読み上げる内容で、画面の文字として描かせないでください。', '');
   for (const u of units) {
     vp.push(`## 生成単位${u.unitNo}：カット${u.cuts.map((c) => c.index + 1).join('・')}（生成尺${u.G}秒）`, '');
     vp.push('### 添付する画像（この順番で添付。番号が @Image の番号）', '');
@@ -497,6 +535,8 @@ export function productionDocs(p: Project, kb: KB): ProductionDocs {
     } else if (c.method === 'still') {
       L.push(`- 画像：${file(cut.startFrame?.assetId) || '（作る素材）'}、動き：${STILL_JA[valueOr(cut.stillMotion, 'zoom_in')]}`);
     } else L.push(`- 背景：${file(cut.startFrame?.assetId) || '（作る素材）'}。文字は編集で載せる`);
+    const sp = speechTimeOf(tl, c.id);
+    if (sp) L.push(`- ${SPEECH_KIND_JA[cut.speech!.kind]}（${speakerJa(p, cut)}）：${quoteJa(oneLine(cut.speech!.text))}　完成映像の${sp.start}〜${sp.end}秒。${sp.source === 'generate' ? '動画と一緒に生成する（第2部のプロンプトに入っている）' : '別に用意した音声を編集で重ねる（生成プロンプトには入っていない。上の「生成音声」とは別）'}`);
     L.push(`- 優先度：${c.priority === 'required' ? '必須' : '落としてよい'}${trial.includes(c.id) ? '　※試作カット' : ''}`);
     L.push('');
   });
@@ -509,6 +549,7 @@ export function productionDocs(p: Project, kb: KB): ProductionDocs {
     const sync = edit.syncCsv.split('\r\n').slice(1).filter(Boolean);
     if (sync.length) L.push(`- 同期点：edit/sync.csv の絶対時刻どおり（${sync.length}か所）`);
   } else L.push('- なし');
+  if (tl.speeches.length) L.push('- セリフ・ナレーションの時刻、BGMを下げる区間は edit/edit_plan.md と edit/speech.csv のとおり');
   L.push('', '## 9. テロップ', p.telops.length ? '- edit/telops.csv の数値どおりに編集で載せる（生成動画の中には描かせない）' : '- なし');
   L.push('', '## 10. 編集と書き出し', '- edit/edit_plan.md と edit/cuts.csv の数値どおりに結合する');
   L.push('', '## 11. 解像度とフレームレート',
@@ -525,7 +566,7 @@ export function productionDocs(p: Project, kb: KB): ProductionDocs {
     '```', '- cutId は上のカット別の実行仕様と同じIDを使う。同じカットを作り直したら attempt を1つ増やす');
   L.push('', '## 17. 生成できない環境だった場合', '- 動画生成が使えない場合は、prompts/ にある PIXAI 向けのプロンプトへの切り替えか、静止画演出での納品を利用者に提案する');
   L.push('', '# 第2部 生成プロンプト', '', ...vp.slice(4));
-  return { instruction: L.join('\n'), videoPrompts: vp.join('\n'), imagePromptsMd: ip.join('\n'), editPlan: edit.md, cutsCsv: edit.cutsCsv, telopsCsv: edit.telopsCsv, syncCsv: edit.syncCsv, checklist, plan };
+  return { instruction: L.join('\n'), videoPrompts: vp.join('\n'), imagePromptsMd: ip.join('\n'), editPlan: edit.md, cutsCsv: edit.cutsCsv, telopsCsv: edit.telopsCsv, speechCsv: edit.speechCsv, syncCsv: edit.syncCsv, checklist, plan };
 }
 
 // ---------------- 用途別の AI 相談文 ----------------
@@ -571,7 +612,7 @@ export function consultText(p: Project, kb: KB, purposeIds: string[], scope: 'st
   if (include.music && p.audio) {
     L.push('', '## 楽曲', `- 使用区間 ${p.audio.useFrom}〜${p.audio.useTo}秒、BPM ${p.audio.bpm?.value ?? '未設定'}`, ...p.audio.markers.filter((m) => m.status === 'confirmed').map((m) => `- ${m.t}秒：${m.label}`));
   }
-  if (include.edit) L.push('', '## 編集', ...p.telops.map((t, k) => `- テロップ「${t.text}」${tl.telops[k].start}〜${tl.telops[k].end}秒`));
+  if (include.edit) L.push('', '## 編集', ...tl.speeches.map((s) => `- ${SPEECH_KIND_JA[p.cuts[s.index].speech!.kind]}（カット${s.index + 1}・${speakerJa(p, p.cuts[s.index])}）${quoteJa(oneLine(p.cuts[s.index].speech!.text))}${s.start}〜${s.end}秒`), ...tl.telops.map((t) => `- テロップ「${oneLine(t.text)}」${t.start}〜${t.end}秒`));
   if (extraJa.trim()) L.push('', '## 補足', extraJa.trim());
   return L.join('\n');
 }

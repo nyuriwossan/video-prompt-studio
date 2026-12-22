@@ -4,6 +4,7 @@ import type { Project } from '../model/types';
 import { computeTimeline, resolveAspect, aspectValue, type Issue } from '../model/timeline';
 import { cutContext } from './elements';
 import { styleIssues } from './style';
+import { speechIssues } from './speech';
 
 export function ackKey(i: Issue): string {
   return `${i.code}:${i.cutId ?? '-'}`;
@@ -171,6 +172,7 @@ export function checkProject(p: Project, kb: KB): Issue[] {
         issues.push({ level: 'warning', code: 'JA_IN_EN', cutId: cut.id, msg: n('英語のプロンプトに日本語（自由入力・固定要素）が入ります。工房は翻訳できないため、英語で書き直すか、AI相談で英訳を頼んでください。') });
     }
   });
+  issues.push(...speechIssues(p, kb, tl));
   issues.push(...styleIssues(p, kb));
   // 出力先ごとの注意
   if (p.output.target === 'muse' && (aspect === '4:5' || aspect === '1:1'))

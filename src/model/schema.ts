@@ -51,6 +51,18 @@ const lookValues = z.object({
 const telopStyle = field(z.enum(['standard', 'band', 'title', 'subtle']));
 const opening = z.object({ kind: z.enum(['fade_black', 'fade_white']), sec: num.min(0).max(5) });
 
+const speech = z.object({
+  kind: z.enum(['line', 'narration']),
+  speakerId: id.optional(),
+  source: field(z.enum(['generate', 'post'])),
+  text: z.string().max(500),
+  lang: z.enum(['ja', 'en', 'zh', 'ko', 'other']),
+  delivery: z.array(z.string().max(40)).max(5),
+  deliveryEn: z.string().max(200).optional(),
+  voiceEn: z.string().max(200).optional(),
+  timing: z.object({ start: num, end: num }).optional(),
+});
+
 export const cutSchema = z.object({
   id,
   label: z.string().max(200).optional(),
@@ -81,6 +93,7 @@ export const cutSchema = z.object({
   freeJa: z.string().max(5000).optional(),
   freeEn: z.string().max(5000).optional(),
   sfx: z.string().max(1000).optional(),
+  speech: speech.optional(),
   results: z.array(result).max(500),
   look: z.object({
     preset: lookValues.optional(),
@@ -164,6 +177,9 @@ export const projectSchema = z.object({
   opening: opening.optional(),
   telops: z.array(z.object({
     id,
+    kind: z.enum(['title', 'effect', 'subtitle']),
+    speechOf: id.optional(),
+    manual: z.array(z.enum(['text', 'time'])).max(2).optional(),
     text: z.string().max(500),
     startSec: num,
     endSec: num,

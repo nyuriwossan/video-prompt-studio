@@ -165,7 +165,7 @@ export function Preview({ onClose }: { onClose: () => void }) {
   toggleRef.current = toggle;
   const f = frameAt(tl, t);
   const idx = f.cur ? f.cur.index : 0;
-  const telops = telopsAt(tl, p.telops.map((x) => x.text), t).map((k) => ({ x: p.telops[k] }));
+  const telops = telopsAt(tl, tl.telops.map((x) => x.text), t).map((k) => ({ x: p.telops[k], text: tl.telops[k].text }));
   const styles = new Map(kb.telopStyles.map((s) => [s.id, s]));
 
   return (
@@ -187,8 +187,8 @@ export function Preview({ onClose }: { onClose: () => void }) {
               <div className="pv-safe bottom" style={{ height: `${sz.bottom}%` }} />
             </>
           )}
-          {telops.map(({ x }) => (
-            <TelopView key={x.id} text={x.text} pos={x.position} off={x.offsetPct} st={styles.get(x.styleId.m === 'set' ? x.styleId.v! : 'standard') ?? kb.telopStyles[0]} sz={sz} />
+          {telops.map(({ x, text }) => (
+            <TelopView key={x.id} text={text} pos={x.position} off={x.offsetPct} st={styles.get(x.styleId.m === 'set' ? x.styleId.v! : 'standard') ?? kb.telopStyles[0]} sz={sz} />
           ))}
         </div>
       </div>

@@ -7,6 +7,7 @@ import { computeTimeline } from '../model/timeline';
 import { isSet, valueOr } from '../model/defaults';
 import { cutContext } from './elements';
 import { resolveAspect } from '../model/timeline';
+import { sheetInputFrom, sheetPrompts } from './refsheet';
 
 export const MATERIAL_JA: Record<MaterialType, string> = {
   base: '基本立ち絵', three_view: '三面図・設定画', front: '正面', side: '側面', back: '背面', full_body: '全身', upper_body: '上半身', face: '顔アップ',
@@ -156,6 +157,8 @@ export interface ImagePrompt {
   ja: string;
   en: string;
   tags: string;
+  /** 日本語のため、英語のプロンプトに入れられなかった内容 */
+  omitted: string[];
 }
 
 const TYPE_EN: Partial<Record<MaterialType, string>> = {
@@ -185,6 +188,12 @@ export function imagePrompts(p: Project, kb: KB, items: MaterialItem[]): ImagePr
     const c = cutIdx >= 0 ? p.cuts[cutIdx] : undefined;
     const shot = c && isSet(c.shotSize) ? c.shotSize.v : undefined;
     const name = ch?.name?.trim() || (ch ? 'キャラクター' : '');
+    // 三面図と表情差分は、リファレンスシートと同じプロンプトを使う
+    if (item.type === 'three_view' || item.type === 'expression') {
+      const s = sheetPrompts(sheetInputFrom(p, ch, item.type === 'three_view' ? 'turnaround' : 'expression'));
+      return { item, ja: s.ja, en: s.en, tags: s.tags, omitted: s.omitted };
+    }
+    const omitted = [...keep, style].filter((t) => t && /[\u3040-\u30ff\u3400-\u9fff]/.test(t));
     const ja = [
       `${MATERIAL_JA[item.type]}の画像を1枚。`,
       name ? `${name}を描く。` : '',
@@ -213,6 +222,6 @@ export function imagePrompts(p: Project, kb: KB, items: MaterialItem[]): ImagePr
       .map((t) => t.trim())
       .filter(Boolean)
       .join(', ');
-    return { item, ja, en, tags };
+    return { item, ja, en, tags, omitted };
   });
 }

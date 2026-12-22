@@ -98,7 +98,7 @@ describe('時刻の整合（ランダムなカット列）', () => {
         c.transitionOut = { kind: set(kinds[Math.floor(rnd() * 4)]), sec: Math.max(0.1, Math.floor(rnd() * room * 10) / 10) };
       });
       if (rnd() < 0.5 && n > 2) setJoinPrev(p, 1, true);
-      p.telops.push({ id: 't1', text: 'あ', anchorCutId: p.cuts[n - 1].id, startSec: 0.2, endSec: 0.8, position: 'lower_safe', offsetPct: 0, styleId: { m: 'auto' } });
+      p.telops.push({ id: 't1', kind: 'effect', text: 'あ', anchorCutId: p.cuts[n - 1].id, startSec: 0.2, endSec: 0.8, position: 'lower_safe', offsetPct: 0, styleId: { m: 'auto' } });
       const tl = computeTimeline(p, kb);
       const sumD = tl.cuts.reduce((a, c) => a + c.D, 0);
       const sumO = tl.cuts.reduce((a, c) => a + c.overlap, 0);

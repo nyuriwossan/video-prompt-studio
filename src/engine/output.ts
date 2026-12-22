@@ -2,12 +2,13 @@
 // 時刻・尺はすべて computeTimeline() の結果を使う。数値をここで計算し直さない。
 import type { KB, Service } from '../data/kb';
 import type { Project } from '../model/types';
-import { computeTimeline, resolveAspect, durationSpecFor, type TimelineCut, type Issue } from '../model/timeline';
+import { computeTimeline, resolveAspect, durationSpecFor, ms, type TimelineCut, type Issue } from '../model/timeline';
 import { isSet, valueOr } from '../model/defaults';
 import { buildElements, fitElements, afterChecks, cutContext, type El } from './elements';
 import { materialPath } from '../storage/archive';
 import { effectiveRefs, unitsOf, ATTACH_ROLE_JA } from './refs';
 import { unitPrompt } from './production';
+import { oneLine, pixaiAudioSetting, quoteJa, speakerJa, speechChecks, speechMemo, speechNotices, speechPixai, speechSentence, speechTimeOf, subtitleOf, SPEECH_KIND_JA } from './speech';
 import { APP_VERSION } from '../env';
 
 export interface OutSection {
@@ -79,6 +80,7 @@ function settingsMemo(p: Project, rc: TimelineCut, kb: KB): string[] {
   }
   lines.push(`音声：${GEN_AUDIO_JA[rc.genAudio]}`);
   const c = p.cuts[rc.index];
+  lines.push(...speechMemo(p, c, speechTimeOf(computeTimeline(p, kb), c.id)));
   const sf = frameName(p, c.startFrame?.assetId);
   const ef = frameName(p, c.endFrame?.assetId);
   if (sf) lines.push(`開始フレーム：${sf}`);
@@ -106,7 +108,15 @@ export function outputCut(p: Project, kb: KB, index: number): CutOutput {
   const target = svc?.format ?? 'generic_en';
   const els = buildElements(p, kb, index);
   const issues = tl.issues.filter((i) => !i.cutId || i.cutId === rc.id);
-  const checks = afterChecks(p.cuts[index]);
+  const cut = p.cuts[index];
+  const st = speechTimeOf(tl, cut.id);
+  const checks = [...afterChecks(cut), ...speechChecks(p, cut, st)];
+  // 動画と一緒に生成するセリフ。字数の調整では削らない
+  if (st?.source === 'generate' && target !== 'muse_brief') {
+    const says = speechSentence(p, cut, st.auto ? null : st.clipStart);
+    els.push({ key: 'speech', pri: 'locked', en: target === 'pixai' ? speechPixai(p, cut, st) : says.en, ja: says.ja });
+    if (target !== 'pixai') els.push({ key: 'no_music', pri: 'P1', en: 'No music.', ja: '音楽なし。' });
+  }
   const base = { serviceId: p.output.target, serviceJa: svc?.nameJa ?? p.output.target, issues };
   if (target === 'muse_brief') return museBrief(p, kb, rc, els, checks, base);
   if (target === 'generic_ja') {
@@ -119,7 +129,7 @@ export function outputCut(p: Project, kb: KB, index: number): CutOutput {
         ...(checks.length ? [{ id: 'checks', label: '生成後の確認項目', text: checks.map((c) => '・' + c).join('\n'), copy: true }] : []),
       ],
       log: [],
-      notices: commonNotices(svc),
+      notices: [...commonNotices(svc), ...speechNotices(p, kb, tl, index)],
       overLimit: false,
       length: text.length,
       limit: null,
@@ -140,7 +150,7 @@ export function outputCut(p: Project, kb: KB, index: number): CutOutput {
       ...(checks.length ? [{ id: 'checks', label: '生成後の確認項目（本文には入れていない）', text: checks.map((c) => '・' + c).join('\n'), copy: true }] : []),
     ],
     log: logOf(fit, els, svc?.kind === 'format' ? undefined : svc),
-    notices: commonNotices(svc),
+    notices: [...commonNotices(svc), ...speechNotices(p, kb, tl, index)],
     overLimit: fit.overLimit,
     length: text.length,
     limit,
@@ -154,7 +164,7 @@ function museApi(p: Project, kb: KB, rc: TimelineCut, base: any, svc?: Service):
   const up = unitPrompt(p, kb, units[k], k + 1);
   const limit = limitOf(svc);
   const attach = up.attachments.map((a) => `${a.tag}：${ATTACH_ROLE_JA[a.role]}${a.atSec !== undefined && a.role === 'intermediate' ? `（約${a.atSec}秒）` : ''} → ${materialPath(a.asset).replace('materials/', '')}`);
-  const notices = commonNotices(svc);
+  const notices = [...commonNotices(svc), ...speechNotices(p, kb, computeTimeline(p, kb), rc.index)];
   if (up.cuts.length > 1) notices.unshift(`このカットは、カット${up.cuts.map((c) => c.index + 1).join('・')}とまとめて1回で生成します（${up.G}秒）。下のプロンプトはまとめた単位の分です。`);
   return {
     ...base,
@@ -193,7 +203,9 @@ function pixai(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: string[],
   const prefix = refLines.length ? refLines.join(' ') + ' ' : '';
   // 区間指定（[0s-2s]: …）は対応が公式に確認できているので使う
   const beats = (c.beats ?? []).filter((b) => b.textEn?.trim());
-  const beatText = beats.map((b) => `[${b.from}s-${b.to}s]: ${b.textEn!.trim()}`).join(' ');
+  // セリフと併用するときは、区切りの秒も発話と同じ「生成クリップの先頭から」にそろえる
+  const off = speechTimeOf(computeTimeline(p, kb), c.id)?.source === 'generate' ? rc.useIn ?? 0 : 0;
+  const beatText = beats.map((b) => `[${ms(b.from + off)}s-${ms(b.to + off)}s]: ${b.textEn!.trim()}`).join(' ');
   const limit = limitOf(svc);
   const fit = fitFor(els, limit === null ? null : limit - beatText.length - 1, prefix);
   const text = (prefix + joinEn(fit.kept) + (beatText ? ' ' + beatText : '')).trim();
@@ -201,7 +213,9 @@ function pixai(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: string[],
   const settings = settingsMemo(p, rc, kb);
   settings.unshift(`モード：${extra.length ? 'マルチリファレンス（参照画像を @image で指定）' : hasEnd ? '開始・終了フレーム（First & Last Frames）' : '開始フレーム'}`);
   if (model) settings.unshift(`モデル：${model.nameJa}（初回は低コストのモデル・Basic・短い尺で試すのが公式ガイドの推奨）`);
-  const audio = rc.genAudio === 'use' ? '音声：利用者の指定に従う（SEのみ／セリフ）' : '音声：無音（Add Audio で「無音」を選ぶ）';
+  // モデルが音声に対応しているかと、送信時に選ぶ音声設定（Add Audio）は別のもの
+  const speechSetting = pixaiAudioSetting(c, speechTimeOf(computeTimeline(p, kb), c.id));
+  const audio = speechSetting ?? (rc.genAudio === 'use' ? '音声：利用者の指定に従う（SEのみ／セリフ）' : '音声：無音（Add Audio で「無音」を選ぶ）');
   const costs = (svc?.costs ?? []).map((x) => `・${x.value?.model} ${x.value?.sec}秒 ${x.value?.mode}：${x.value?.credits?.toLocaleString()}クレジット（確認日 ${x.checkedAt}）`);
   const sections: OutSection[] = [
     { id: 'prompt', label: '英語プロンプト（Prompt欄）', text, copy: true },
@@ -221,7 +235,7 @@ function pixai(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: string[],
     ...(costs.length ? [{ id: 'cost', label: 'クレジットの目安（公式で確認できた値のみ）', text: costs.join('\n'), copy: false }] : []),
     ...(checks.length ? [{ id: 'checks', label: '生成後の確認項目（本文には入れていない）', text: checks.map((x) => '・' + x).join('\n'), copy: true }] : []),
   ];
-  return { ...base, sections, log: logOf(fit, els, svc), notices: commonNotices(svc), overLimit: fit.overLimit, length: text.length, limit };
+  return { ...base, sections, log: logOf(fit, els, svc), notices: [...commonNotices(svc), ...speechNotices(p, kb, computeTimeline(p, kb), rc.index)], overLimit: fit.overLimit, length: text.length, limit };
 }
 
 function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: string[], base: any): CutOutput {
@@ -241,7 +255,10 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
     const who = r.characterId ? p.characters.find((x) => x.id === r.characterId)?.name?.trim() : '';
     files.push(`・${n}：${refRoleJa(r.role, a?.type)}${who ? `（対象：${who}）` : ''}。${REF_PURPOSE_JA[r.role] ?? '参照のために添付します'}。動画の1コマ目として使う素材ではありません`);
   }
-  const jaText = els.map((e) => e.ja).join('');
+  const st = speechTimeOf(computeTimeline(p, kb), c.id);
+  const beatOff = st?.source === 'generate' ? rc.useIn ?? 0 : 0;
+  // セリフは「生成の指示」に1回だけ書く（英語の参考には入れない）
+  const jaText = els.map((e) => e.ja).join('') + (st?.source === 'generate' ? `${speechSentence(p, c, st.auto ? null : st.clipStart).ja}音楽なし。` : '');
   const enRef = p.output.museEnglishReference ? els.map((e) => e.en).join(' ') : '';
   const lines: string[] = [];
   lines.push(`# 動画制作の依頼（1カット）`, '', header(p), '');
@@ -266,8 +283,8 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
   );
   lines.push('', '## 添付素材と役割', files.length ? files.join('\n') : '・（添付なし）');
   lines.push('', '## 生成の指示', jaText);
-  if (c.beats?.length) lines.push('', '### 時間の区切り', ...c.beats.map((b) => `- ${b.from}-${b.to}秒：${b.textJa}`));
-  if (enRef) lines.push('', '### 参考：英語の指示（意味は上の日本語と同じ）', enRef);
+  if (c.beats?.length) lines.push('', '### 時間の区切り', ...c.beats.map((b) => `- ${ms(b.from + beatOff)}-${ms(b.to + beatOff)}秒：${b.textJa}`));
+  if (enRef) lines.push('', `### 参考：英語の指示（意味は上の日本語と同じ${st?.source === 'generate' ? '。セリフは上にだけ書いてある' : ''}）`, enRef);
   if (!chars.length) lines.push('', '## 登場人物', '- なし（人物のいないカット）', '- 再生成を検討する条件：人物が描かれる、場所や物の形が大きく崩れる');
   for (const ch of chars) {
     lines.push('', chars.length > 1 ? `## キャラクター：${ch.name || '（名前未入力）'}` : '## キャラクター');
@@ -277,7 +294,18 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
     lines.push(`- 許容できる変化：${valueOr(ch.allowedChanges, kb.defaults.allowedChanges).join('、')}`);
     lines.push(`- 再生成を検討する条件：${valueOr(ch.regenConditions, kb.defaults.regenConditions).join('、')}`);
   }
-  lines.push('', '## 音声', `- ${GEN_AUDIO_JA[rc.genAudio]}。生成直後のクリップには、無音を指示しても音声が付くことがあるため、納品前に確認してください`);
+  if (st?.source === 'generate') {
+    lines.push('', '## 音声', `- ${GEN_AUDIO_JA[rc.genAudio]}`, `- ${SPEECH_KIND_JA[c.speech!.kind]}：「生成の指示」にある文面を、一字も変えずに1回だけ話させてください。動画生成のプロンプトでは、話者の名前を書き、セリフを引用符で囲んでください`, '- 引用符の中は読み上げる内容です。画面の文字として描かせないでください', `- 発話の目安：クリップ内の${st.clipStart}〜${st.clipEnd}秒${st.auto ? '（時刻の指定なし。採用区間の目安）' : ''}。実際の発話時刻を結果に書いてください`);
+  } else lines.push('', '## 音声', `- ${GEN_AUDIO_JA[rc.genAudio]}。生成直後のクリップには、無音を指示しても音声が付くことがあるため、納品前に確認してください`);
+  if (st?.source === 'post')
+    lines.push('', '## 編集で重ねる音声（生成プロンプトには書かない）', `- ${SPEECH_KIND_JA[c.speech!.kind]}（${speakerJa(p, c)}）：${quoteJa(oneLine(c.speech!.text))}`, `- このカットの開始から${st.inStart}〜${st.inEnd}秒${st.auto ? '（時刻の指定なし。目安）' : ''}。音声ファイルは利用者が別に用意します`, '- 上の「音声」は生成クリップの音声の扱いで、この音声とは別です');
+  const sub = subtitleOf(p, c.id);
+  if (sub) {
+    const tl = computeTimeline(p, kb);
+    const r = tl.telops[p.telops.indexOf(sub)];
+    const from = tl.cuts[rc.index].start;
+    lines.push('', '## 字幕（編集で載せる。映像の中には描かせない）', `- ${quoteJa(oneLine(r.text))}：このカットの開始から${ms(r.start - from)}〜${ms(r.end - from)}秒。位置とスタイルは編集指示書のとおり`);
+  }
   lines.push('', '## 試行と費用');
   lines.push(`- 最大試行回数：${rc.maxAttempts}回。これは試行回数の上限であり、自動で再生成してよいという許可ではありません。再生成する前に、崩れた箇所と理由を伝えて利用者の確認を取ってください`);
   lines.push(`- 上限に達しても条件を満たさない場合：${rc.fallback === 'still' ? '開始フレームを使った静止画演出（ゆっくりしたズーム等）への差し替えを提案してください' : rc.fallback === 'drop' ? 'このカットは使わない前提で報告してください' : '差し替えは行わず、結果を報告してください'}`);
@@ -292,7 +320,7 @@ function museBrief(p: Project, kb: KB, rc: TimelineCut, els: El[], checks: strin
     ...base,
     sections: [{ id: 'brief', label: 'Museへの制作指示書', text, copy: true }],
     log: els.some((e) => e.untranslated) ? [] : [],
-    notices: [...(svc?.noticesJa ?? []), ...(svc?.basisNoteJa ? [svc.basisNoteJa] : [])],
+    notices: [...(svc?.noticesJa ?? []), ...(svc?.basisNoteJa ? [svc.basisNoteJa] : []), ...speechNotices(p, kb, computeTimeline(p, kb), rc.index)],
     overLimit: false,
     length: text.length,
     limit: null,

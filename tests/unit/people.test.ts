@@ -1,6 +1,6 @@
 // Phase 2 追加：映る人数による出力の切り替えと、矛盾の検出・作り直しの説明
 import { describe, it, expect } from 'vitest';
-import { createProject, createCut, createCharacter, set } from '../../src/model/defaults';
+import { createCharacter, set } from '../../src/model/defaults';
 import { buildElements } from '../../src/engine/elements';
 import { checkProject } from '../../src/engine/checks';
 import { outputCut } from '../../src/engine/output';
@@ -8,23 +8,14 @@ import { unitPrompt, productionDocs } from '../../src/engine/production';
 import { unitsOf } from '../../src/engine/refs';
 import { applyPreset, replaceLoss } from '../../src/engine/compose';
 import { suggestMaterials } from '../../src/engine/materials';
-import type { Cut, Project } from '../../src/model/types';
+import type { Project } from '../../src/model/types';
 import { kb as loadKb } from './helpers';
+import { duo } from './duo';
 
 const kb = loadKb();
 /** 人物を指す語（英・日） */
 const PERSON_EN = /\b(she|he|her|his|him|they|their|them|character|characters|face|hair|hairstyle|outfit|eyes|shoulder|hands?|breath)\b/i;
 const PERSON_JA = /(顔|髪|衣装|瞳|肩|視線が窓|吐息|足元|呼吸|瞬き)/;
-export function duo(cuts: Partial<Cut>[] = [{}]): Project {
-  const p = createProject('pv', 'x');
-  p.characters = [
-    createCharacter({ name: 'セオ', nameEn: 'Teo', pronoun: 'he', mustKeep: [{ text: 'silver hair', locked: true }] }),
-    createCharacter({ name: 'ミラ', nameEn: 'Mira', pronoun: 'she', mustKeep: [{ text: 'red ribbon', locked: true }] }),
-  ];
-  p.output.target = 'muse_video_2_api';
-  p.cuts = cuts.map((c) => createCut({ durationSec: 5, subjects: [p.characters[0].id], ...c }));
-  return p;
-}
 const enOf = (p: Project, i = 0) => buildElements(p, kb, i).map((e) => e.en).join(' ');
 const jaOf = (p: Project, i = 0) => buildElements(p, kb, i).map((e) => e.ja).join('');
 const codes = (p: Project) => checkProject(p, kb).filter((i) => i.code.startsWith('PEOPLE')).map((i) => `${i.level}:${i.code}`);

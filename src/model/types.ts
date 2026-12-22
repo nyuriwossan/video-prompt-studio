@@ -155,6 +155,30 @@ export interface CutLook {
   addedSec?: number;
 }
 
+export type SpeechLang = 'ja' | 'en' | 'zh' | 'ko' | 'other';
+/** 声の用意のしかた：generate=動画と一緒に生成する／post=別に用意した音声を後編集で重ねる */
+export type SpeechSource = 'generate' | 'post';
+
+/** セリフ・ナレーション（v0.4.0）。なければ「セリフなし」。1カットに1人分 */
+export interface Speech {
+  kind: 'line' | 'narration';
+  /** 声の主。セリフは映る人物から選ぶ。ナレーションでは任意（なければ画面外の語り手） */
+  speakerId?: string;
+  /** お任せ：セリフ=動画と一緒に生成、ナレーション=後編集で重ねる */
+  source: Field<SpeechSource>;
+  /** 発話内容。入力した原文のまま出力する */
+  text: string;
+  lang: SpeechLang;
+  /** 話し方・感情（engine/speech.ts の DELIVERIES のID） */
+  delivery: string[];
+  /** 話し方の補足（英語） */
+  deliveryEn?: string;
+  /** 声の特徴（英語。PIXAI の公式書式で最初に書く項目） */
+  voiceEn?: string;
+  /** 発話の区間。完成映像でのカットの開始からの秒。なければカット全体を目安にする */
+  timing?: { start: number; end: number };
+}
+
 export interface Cut {
   id: string;
   label?: string;
@@ -191,12 +215,23 @@ export interface Cut {
   freeJa?: string;
   freeEn?: string;
   sfx?: string;
+  speech?: Speech;
   results: ResultLog[];
   look?: CutLook;
 }
 
+/** テロップの種類（v0.4.0）。どれも後編集で載せる */
+export type TelopKind = 'title' | 'effect' | 'subtitle';
+
 export interface Telop {
   id: string;
+  kind: TelopKind;
+  /**
+   * セリフ字幕の連動先のカットID。文面と表示時間はそのカットのセリフから取る（computeTimeline() が出す）。
+   * manual にある項目は手で直した値（text・startSec・endSec）を使う。
+   */
+  speechOf?: string;
+  manual?: ('text' | 'time')[];
   text: string;
   /**
    * 表示区間。anchorCutId がなければ完成映像上の絶対秒。

@@ -3,7 +3,7 @@ import { useStore, update, setScreen, openCut } from '../store';
 import { outputCut } from '../engine/output';
 import { checkProject } from '../engine/checks';
 import { computeTimeline } from '../model/timeline';
-import { ProductionPanel } from './Production';
+import { ProductionPanel, SingleEditPlan } from './Production';
 import { ResultsPanel } from './Results';
 import { BASIS_JA, type Service, type Spec } from '../data/kb';
 import { getAsset } from '../storage/db';
@@ -37,6 +37,9 @@ function SpecTable({ s, modelId }: { s: Service; modelId?: string }) {
     ['ネガティブ欄', s.negativeField?.value === true ? 'ある' : s.negativeField?.value === false ? 'ない' : '未確認', s.negativeField],
     ['文字数の上限', s.promptLimit?.value ? `${s.promptLimit.value.value.toLocaleString()}${s.promptLimit.value.unit === 'tokens' ? 'トークン' : '文字'}` : '未確認', s.promptLimit],
   ];
+  const sp = model?.speech ?? s.speech;
+  if (sp) rows.push([`セリフの音声生成${model?.speech ? '（モデル）' : ''}`, sp.value === true ? `対応${sp.langs ? `（${sp.langs.map((l) => ({ ja: '日', en: '英', zh: '中', ko: '韓' })[l] ?? l).join('・')}）` : ''}` : sp.value === false ? '非対応とされる' : '未確認', sp]);
+  if (model?.speech && s.speech) rows.push(['音声設定（送信時に選ぶ）', 'Add Audio：なし／SEのみ／日本語・英語・中国語・韓国語', s.speech]);
   if (s.deliveredResolution) rows.push(['納品された解像度', s.deliveredResolution.value ? String(s.deliveredResolution.value) : `未確認（観察：${(s.deliveredResolution.observed ?? []).join('、')}）`, s.deliveredResolution]);
   if (s.limits?.videoClipsPerRequest?.value) rows.push(['動画の本数上限', `1${s.limits.videoClipsPerRequest.unit === 'message' ? 'メッセージ' : '依頼'}あたり${s.limits.videoClipsPerRequest.value}クリップ`, s.limits.videoClipsPerRequest]);
   if (s.limits?.attachmentBytes) rows.push(['添付できる容量', s.limits.attachmentBytes.value ? `${Math.round(s.limits.attachmentBytes.value / 1024 / 1024)}MB` : `未確認（観察：${(s.limits.attachmentBytes.observed ?? []).join('、')}）`, s.limits.attachmentBytes]);
@@ -139,6 +142,7 @@ export function OutputScreen() {
         <>
           <IssueList issues={issues} />
           <CutOutputCard index={0} />
+          <SingleEditPlan />
         </>
       ) : (
         <>

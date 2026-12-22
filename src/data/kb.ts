@@ -142,6 +142,12 @@ export interface ServiceModel {
   nameJa: string;
   duration: Spec<DurationSpec>;
   resolution?: string;
+  /** セリフの音声生成（モデルごと） */
+  speech?: SpeechSpec;
+}
+/** セリフの音声生成への対応。value=null は未確認。langs は対応言語が分かっているときだけ */
+export interface SpeechSpec extends Spec<boolean> {
+  langs?: string[];
 }
 export interface Service {
   id: string;
@@ -164,6 +170,7 @@ export interface Service {
   timeSegments?: Spec<{ syntax: string }>;
   promptLimit?: Spec<{ value: number; unit: 'chars' | 'tokens' }>;
   audio?: Spec<any>;
+  speech?: SpeechSpec;
   costs?: Spec<{ model: string; sec: number; mode: string; credits: number }>[];
   costNoteJa?: string;
   limits?: Record<string, Spec<number>>;

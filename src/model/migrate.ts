@@ -14,6 +14,12 @@ export interface ImportResult {
 const MIGRATIONS: Record<number, (p: any) => any> = {
   // 1→2：追加項目はすべて省略できるので、内容は変えずに版だけ上げる
   1: (p) => ({ ...p, version: 2 }),
+  // 2→3：セリフは「なし」のまま。テロップに種類を付ける（スタイルが「タイトル」ならタイトル、ほかは演出テロップ）
+  2: (p) => ({
+    ...p,
+    version: 3,
+    telops: Array.isArray(p.telops) ? p.telops.map((t: any) => ({ ...t, kind: t?.styleId?.m === 'set' && t.styleId.v === 'title' ? 'title' : 'effect' })) : p.telops,
+  }),
 };
 
 export function migrateProject(raw: unknown): ImportResult {
@@ -49,7 +55,17 @@ export function migrateProject(raw: unknown): ImportResult {
     c.refs = c.refs.filter((r) => assetIds.has(r.assetId));
     if (c.refs.length < before) warnings.push('見つからない参照画像を外しました');
     c.subjects = c.subjects.filter((s) => charaIds.has(s));
+    if (c.speech?.speakerId && !charaIds.has(c.speech.speakerId)) {
+      delete c.speech.speakerId;
+      warnings.push('見つからない話者を外しました');
+    }
   }
+  // 連動先のセリフがない字幕は、今の文面と時間のまま普通の字幕として残す
+  for (const t of proj.telops)
+    if (t.speechOf && !proj.cuts.some((c) => c.id === t.speechOf && c.speech)) {
+      delete t.speechOf;
+      delete t.manual;
+    }
   return { ok: true, project: proj, warnings };
 }
 

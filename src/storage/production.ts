@@ -63,6 +63,7 @@ function readme(p: Project, kb: KB, opt: ProductionOptions): string {
     '| prompts/images.md | 作る素材の画像生成プロンプト |',
     '| edit/edit_plan.md | 編集指示書（数値） |',
     '| edit/cuts.csv・telops.csv・sync.csv | 編集用の表（Excel・Numbers で開けます） |',
+    ...(tl.speeches.length ? ['| edit/speech.csv | セリフ・ナレーションの原文、話者、時刻、声の用意のしかた |'] : []),
     `| materials/ | 素材。先頭の番号は最初に使う順${opt.onlyUsed ? '（カットで使う素材だけ）' : ''}${opt.includeAudio ? '' : '。楽曲は含めていません'} |`,
     '| project.json・manifest.json | 工房で読み込み直すためのデータと、素材と役割の対応表 |',
     '',
@@ -104,6 +105,7 @@ async function buildProduction(p: Project, kb: KB, opt: ProductionOptions, split
   files['edit/cuts.csv'] = strToU8(docs.cutsCsv);
   files['edit/telops.csv'] = strToU8(docs.telopsCsv);
   files['edit/sync.csv'] = strToU8(docs.syncCsv);
+  if (docs.speechCsv) files['edit/speech.csv'] = strToU8(docs.speechCsv);
   files['project.json'] = strToU8(JSON.stringify(p, null, 2));
   const used = usedAssetIds(p);
   const roles = assetRoles(p);

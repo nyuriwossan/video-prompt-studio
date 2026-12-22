@@ -1,7 +1,7 @@
 {
   "name": "video-prompt-studio",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "data": "node scripts/build-data.mjs && node scripts/validate-data.mjs",

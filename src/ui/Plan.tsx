@@ -6,6 +6,7 @@ import { resolveAspect } from '../model/timeline';
 import { AutoSelect, TextField, Fold, ask } from './common';
 import { ModeASteps } from './App';
 import { StyleSection } from './Styles';
+import { RefSheetDialog } from './RefSheet';
 import type { Aspect, SnsId } from '../model/types';
 
 export const PURPOSES = [
@@ -34,6 +35,7 @@ export function PlanScreen() {
   const p = useStore((s) => s.project)!;
   const expert = useStore((s) => s.settings.uiMode === 'expert');
   const aspect = resolveAspect(p);
+  const [sheet, setSheet] = useState(false);
   const moods = p.plan.moods.m === 'set' ? (p.plan.moods.v ?? []).join('、') : '';
   return (
     <div>
@@ -66,6 +68,14 @@ export function PlanScreen() {
         />
         {p.mode !== 'image' && <PresetPicker />}
       </div>
+      <section className="card stack" aria-label="リファレンスシート">
+        <h2>リファレンスシートを作る（任意）</h2>
+        <p className="sub">三面図・総合シート・表情差分・衣装の詳細を作るための、画像生成プロンプトを用意します。登録済みのキャラクター情報を使えます。作らずに進めても構いません。</p>
+        <button className="btn" onClick={() => setSheet(true)}>
+          ガイドとプロンプトを開く
+        </button>
+        {sheet && <RefSheetDialog onClose={() => setSheet(false)} />}
+      </section>
       {p.mode !== 'image' && <StyleSection />}
       <div className="card stack">
         <h2>画風と雰囲気</h2>

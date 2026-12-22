@@ -8,6 +8,7 @@ import { STATUS_JA, type DictItem } from '../data/kb';
 import type { Cut, Field } from '../model/types';
 import { Chips, AutoSelect, AutoNumber, Fold, TextField, Thumb } from './common';
 import { ModeASteps } from './App';
+import { SpeechSection } from './Speech';
 
 const SHOTS = [
   { v: 'wide', label: '引き（全景）' },
@@ -374,6 +375,8 @@ export function CutScreen() {
         </>
       )}
 
+      <SpeechSection p={p} cut={cut} tl={tl} index={index} />
+
       <section className="card stack">
         <h2>尺と見え方</h2>
         <label className="field">
@@ -428,7 +431,7 @@ export function CutScreen() {
               <>
                 <AutoNumber label="生成尺" field={cut.genSec} autoValue={rc.G} unit="秒" min={0.5} max={600} step={0.5} onChange={(f) => setCut((c) => void (c.genSec = f))} />
                 <AutoNumber label="採用開始（生成クリップの何秒目から使うか）" field={cut.useIn} autoValue={rc.useIn} unit="秒" min={0} max={600} step={0.1} onChange={(f) => setCut((c) => void (c.useIn = f))} />
-                <AutoSelect label="生成された音声" field={cut.genAudio as any} options={[{ v: 'remove', label: '除去する（無音）' }, { v: 'use', label: 'そのまま使う' }, { v: 'replace', label: '除去して別の音源に差し替える' }]} autoLabel="除去する" onChange={(f) => setCut((c) => void (c.genAudio = f as any))} />
+                <AutoSelect label="生成された音声" field={cut.genAudio as any} options={[{ v: 'remove', label: '除去する（無音）' }, { v: 'use', label: 'そのまま使う' }, { v: 'replace', label: '除去して別の音源に差し替える' }]} autoLabel={rc.auto.genAudio && rc.genAudio === 'use' ? 'そのまま使う（セリフを一緒に生成するため）' : '除去する'} hint="動画に付いてくる音声の扱いです。後編集で重ねるナレーションとは別の設定です。" onChange={(f) => setCut((c) => void (c.genAudio = f as any))} />
                 <AutoNumber label="最大試行回数" field={cut.maxAttempts} autoValue={rc.maxAttempts} unit="回" min={1} max={20} step={1} onChange={(f) => setCut((c) => void (c.maxAttempts = f))} />
                 <small>最大試行回数は試行の上限です。自動で再生成してよいという許可ではありません。有料生成やクレジットの消費は、別に承認が必要です。</small>
                 <AutoSelect label="上限に達したとき" field={cut.fallback as any} options={[{ v: 'still', label: '静止画演出に差し替える' }, { v: 'drop', label: 'このカットを使わない' }, { v: 'none', label: '差し替えない' }]} autoLabel="静止画演出に差し替える" onChange={(f) => setCut((c) => void (c.fallback = f as any))} />
